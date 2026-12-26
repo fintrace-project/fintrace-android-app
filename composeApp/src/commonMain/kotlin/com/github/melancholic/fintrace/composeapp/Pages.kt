@@ -42,6 +42,7 @@ import com.github.melancholic.fintrace.core.ui.PageScaffold
 import com.github.melancholic.fintrace.feature.accounts.AccountActions
 import com.github.melancholic.fintrace.feature.accounts.AccountScreen
 import com.github.melancholic.fintrace.feature.accounts.AccountsScreen
+import com.github.melancholic.fintrace.feature.feed.FeedScreen
 import com.github.melancholic.fintrace.feature.overview.OverviewActions
 import com.github.melancholic.fintrace.feature.overview.OverviewScreen
 import org.jetbrains.compose.resources.StringResource
@@ -82,7 +83,7 @@ internal fun Pages(
             account(navigation, back)
         }
         navigation<OperationsTab>(startDestination = OperationsRoute) {
-            composable<OperationsRoute> { Placeholder(Res.string.tab_operations) }
+            composable<OperationsRoute> { FeedScreen(onEntry = { navigation.navigate(editing(it)) }) }
             account(navigation, back)
         }
         navigation<StatisticsTab>(startDestination = StatisticsRoute) {

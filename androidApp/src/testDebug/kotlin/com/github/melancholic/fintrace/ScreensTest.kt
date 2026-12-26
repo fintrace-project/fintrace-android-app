@@ -194,6 +194,23 @@ class ScreensTest {
         shows("GEL not included: no rate")
     }
 
+    @Test
+    fun `the feed folds what is planned and opens on today`() = app(Scenario.ORDINARY) {
+        open("Operations")
+        shows("1 planned")
+        lacks("Monthly pass")
+
+        open("1 planned")
+        onNodeWithText("Monthly pass", substring = true).assertExists()
+    }
+
+    @Test
+    fun `an empty feed says so`() = app(Scenario.EMPTY) {
+        open("Operations")
+
+        shows("No operations yet")
+    }
+
     @Composable
     private fun AccountPage(planned: List<FeedItem>, past: List<FeedItem>) {
         val account = Account(REF.id, "Card", "EUR", null, false, Balance(Amount(0), false, 0), null, false)
