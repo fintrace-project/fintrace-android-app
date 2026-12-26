@@ -2,6 +2,7 @@ package com.github.melancholic.fintrace.composeapp
 
 import com.github.melancholic.fintrace.core.auth.authModule
 import com.github.melancholic.fintrace.core.data.dataModule
+import com.github.melancholic.fintrace.feature.accounts.accountsModule
 import com.github.melancholic.fintrace.feature.feed.feedModule
 import com.github.melancholic.fintrace.feature.forms.formsModule
 import com.github.melancholic.fintrace.feature.manage.manageModule
@@ -18,6 +19,7 @@ fun initKoin(platform: Module? = null) {
             dataModule,
             authModule,
             overviewModule,
+            accountsModule,
             feedModule,
             formsModule,
             manageModule,
