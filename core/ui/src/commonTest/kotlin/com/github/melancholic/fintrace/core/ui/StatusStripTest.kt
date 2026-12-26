@@ -25,6 +25,14 @@ class StatusStripTest {
     }
 
     @Test
+    fun `a failure of the phone's own is an alarm that leads nowhere`() {
+        val state = SyncState(stopped = Stopped.Failed)
+
+        assertTrue(isUrgent(state))
+        assertNull(targetOf(state))
+    }
+
+    @Test
     fun `what passes by itself is no alarm and leads only to refused writes`() {
         listOf(Stopped.Offline, Stopped.Unavailable(503), Stopped.Until(Instant.DISTANT_FUTURE), null).forEach { stopped ->
             val state = SyncState(stopped = stopped, waiting = 3)

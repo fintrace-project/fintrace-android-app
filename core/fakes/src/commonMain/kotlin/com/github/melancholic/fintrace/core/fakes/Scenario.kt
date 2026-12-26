@@ -35,4 +35,7 @@ enum class Scenario {
     IMPORT_OFFLINE,
     IMPORT_TOO_LARGE,
     IMPORT_UNKNOWN,
+
+    // The last sync failed on the phone itself.
+    FAILED,
 }

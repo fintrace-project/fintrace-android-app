@@ -234,6 +234,7 @@ class FakeWorldTest {
         assertEquals(SessionState.SignedOut, FakeWorld(Scenario.SIGNED_OUT).session.state.value)
         assertTrue(assertIs<SessionState.SignedIn>(FakeWorld(Scenario.SIGN_IN_EXPIRED).session.state.value).expired)
         assertIs<Stopped.ClockAhead>(FakeWorld(Scenario.CLOCK_AHEAD).sync.state.value.stopped)
+        assertEquals(Stopped.Failed, FakeWorld(Scenario.FAILED).sync.state.value.stopped)
     }
 
     @Test
