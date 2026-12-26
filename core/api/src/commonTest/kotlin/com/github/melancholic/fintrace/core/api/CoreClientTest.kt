@@ -13,7 +13,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.headersOf
+import io.ktor.http.headers
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import kotlin.test.Test
@@ -22,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.time.Instant
 
 private const val OPERATION = """{"cursor":"c1","id":"o1","accountId":"a1","currency":"EUR","categoryId":"k1",
     "kind":"EXPENSE","amount":12.3400,"occurredAt":"2026-12-24T10:15:30+02:00",
@@ -48,20 +49,27 @@ private fun problem(code: String) = """{"title":"Problem","detail":"Refused","co
 
 class CoreClientTest {
     private val requests = mutableListOf<HttpRequestData>()
+    private val dates = mutableListOf<Instant>()
 
     private fun client(
         body: String,
         status: HttpStatusCode = HttpStatusCode.OK,
         contentType: String = "application/json",
         token: String? = "token-1",
+        date: String? = null,
         extraHeaders: Map<String, String> = emptyMap(),
     ) = CoreClient(
         baseUrl = "http://core.test/",
         engine = MockEngine { request ->
             requests += request
-            respond(body, status, headersOf(HttpHeaders.ContentType, contentType))
+            val headers = headers {
+                append(HttpHeaders.ContentType, contentType)
+                date?.let { append(HttpHeaders.Date, it) }
+            }
+            respond(body, status, headers)
         },
         extraHeaders = extraHeaders,
+        onDate = dates::add,
         token = { token },
     )
 
@@ -293,5 +301,25 @@ class CoreClientTest {
                 assertContains(failure.message.orEmpty(), "X-Service-Secret")
                 assertFalse("secret-1" in failure.stackTraceToString())
             }
+    }
+
+    @Test
+    fun `the date of Core's answer is heard`() = runTest {
+        client(page(), date = "Wed, 03 Feb 2027 08:00:30 GMT").workspaces.getWorkspaceFeed("w1").body()
+
+        assertEquals(listOf(Instant.parse("2027-02-03T08:00:30Z")), dates)
+    }
+
+    @Test
+    fun `an answer that is not Core's or a date that is none tells no time`() = runTest {
+        val date = "Wed, 03 Feb 2027 08:00:30 GMT"
+
+        assertFailsWith<NoVerdict> {
+            client("<html>Sign in</html>", contentType = "text/html", date = date).workspaces.getWorkspaces()
+        }
+        client(page(), date = "yesterday").workspaces.getWorkspaceFeed("w1").body()
+        client(page()).workspaces.getWorkspaceFeed("w1").body()
+
+        assertEquals(emptyList(), dates)
     }
 }
