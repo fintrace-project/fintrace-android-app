@@ -159,7 +159,7 @@ internal class BookBuilder(
         pending: Boolean = false
     ) {
         val opening = balances.none { it.account == account }
-        val difference = Amount(value.tenThousandths - balanceOf(account, at)).takeUnless { opening || pending }
+        val difference = Amount(value.tenThousandths - balanceOf(account, at, entries, balances)).takeUnless { opening || pending }
         balances.indices.filter { balances[it].account == account }.forEach { balances[it] = balances[it].copy(deletable = false) }
         balances += RecordedBalance(
             AnchorId(nextId()),
@@ -192,7 +192,7 @@ internal class BookBuilder(
     private fun accountOf(opened: Opened): Account {
         val ref = opened.ref
         val waiting = (entries.filter { ref in it.accounts } + balances.filter { it.account == ref }).count { it.pending }
-        val amount = Amount(balanceOf(ref, NOW))
+        val amount = Amount(balanceOf(ref, NOW, entries, balances))
         return Account(
             ref.id,
             ref.name,
@@ -206,32 +206,37 @@ internal class BookBuilder(
     }
 
     private fun lastUse(uses: (FeedItem) -> Boolean) = entries.filter { uses(it) && !it.planned }.maxOfOrNull { it.at.instant }
+}
 
-    // So that a fake balance is the one its fake entries add up to.
-    private fun balanceOf(account: AccountRef, until: OccurredAt): Long {
-        val newest = balances
-            .filter { it.account == account && it.at.epochMicros <= until.epochMicros }
-            .maxByOrNull { it.at.epochMicros }
-        val since = newest?.at?.epochMicros ?: Long.MIN_VALUE
-        return (newest?.value?.tenThousandths ?: 0) +
-            entries.filter { it.at.epochMicros in since + 1..until.epochMicros }.sumOf { effect(it, account) }
+// So that a fake balance is the one its fake entries add up to.
+internal fun balanceOf(
+    account: AccountRef,
+    until: OccurredAt,
+    entries: List<FeedItem>,
+    balances: List<RecordedBalance>,
+): Long {
+    val newest = balances
+        .filter { it.account == account && it.at.epochMicros <= until.epochMicros }
+        .maxByOrNull { it.at.epochMicros }
+    val since = newest?.at?.epochMicros ?: Long.MIN_VALUE
+    return (newest?.value?.tenThousandths ?: 0) +
+        entries.filter { it.at.epochMicros in since + 1..until.epochMicros }.sumOf { effect(it, account) }
+}
+
+private fun effect(item: FeedItem, account: AccountRef): Long = when (item) {
+    is Operation -> when {
+        item.account != account -> 0
+        item.kind == Kind.INCOME -> item.amount.tenThousandths
+        else -> -item.amount.tenThousandths
     }
 
-    private fun effect(item: FeedItem, account: AccountRef): Long = when (item) {
-        is Operation -> when {
-            item.account != account -> 0
-            item.kind == Kind.INCOME -> item.amount.tenThousandths
-            else -> -item.amount.tenThousandths
-        }
-
-        is Transfer -> when (account) {
-            item.source.account -> -item.source.amount.tenThousandths
-            item.target.account -> item.target.amount.tenThousandths
-            else -> 0
-        }
-
-        is RecordedBalance -> 0
+    is Transfer -> when (account) {
+        item.source.account -> -item.source.amount.tenThousandths
+        item.target.account -> item.target.amount.tenThousandths
+        else -> 0
     }
+
+    is RecordedBalance -> 0
 }
 
 internal val FeedItem.planned: Boolean
