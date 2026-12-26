@@ -1,0 +1,7 @@
+# The app neither imports nor administers.
+**/ImportAPIApi.kt
+**/AdminApi.kt
+**/Import*.kt
+# oneOf unions the generator cannot express; written by hand in src/.
+**/WorkspaceFeedItemDTO.kt
+**/AccountFeedItemDTO.kt
