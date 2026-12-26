@@ -67,7 +67,9 @@ internal fun Pages(
             account(back)
         }
         navigation<AccountsTab>(startDestination = AccountsRoute) {
-            composable<AccountsRoute> { AccountsScreen(openAccount) }
+            composable<AccountsRoute> {
+                AccountsScreen(openAccount, onAdd = { navigation.navigate(AccountFormRoute()) })
+            }
             account(back)
         }
         navigation<OperationsTab>(startDestination = OperationsRoute) {
