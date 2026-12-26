@@ -42,4 +42,16 @@
         <item quantity="one">%1$d pending</item>
         <item quantity="other">%1$d pending</item>
     </plurals>
+    <string name="first_pull_title">Getting your ledger</string>
+    <string name="first_pull_text">This happens once. After it, everything here opens without a network.</string>
+    <string name="first_importing_title">This workspace is being imported</string>
+    <string name="first_importing_text">It is fetched once the import has finished.</string>
+    <string name="first_offline_title">Connect once to begin</string>
+    <string name="first_offline_text">Your ledger is not on this phone yet. It is fetched as soon as there is a network.</string>
+    <string name="first_sign_in_title">Sign in to continue</string>
+    <string name="first_sign_in_text">Your ledger is not on this phone yet. It is fetched after you sign in again.</string>
+    <string name="first_failed_title">Your ledger could not be fetched</string>
+    <string name="first_failed_text">It is not on this phone yet.</string>
+    <string name="first_missing_title">Not on this phone yet</string>
+    <string name="first_retry">Try again</string>
 </resources>
