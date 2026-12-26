@@ -6,6 +6,20 @@
         <item quantity="other">%1$d pending</item>
     </plurals>
     <string name="page_back">Back</string>
+    <string name="feed_transfer">Transfer</string>
+    <string name="feed_rate">Rate %1$s</string>
+    <string name="feed_pending">Pending</string>
+    <string name="feed_balance">Balance recorded</string>
+    <string name="feed_gap">Not accounted for</string>
+    <string name="feed_book">Book it as an operation</string>
+    <string name="feed_planned">Planned</string>
+    <string name="feed_planned_open">Expanded</string>
+    <string name="feed_planned_closed">Collapsed</string>
+    <plurals name="feed_planned_count">
+        <item quantity="one">%1$d planned</item>
+        <item quantity="other">%1$d planned</item>
+    </plurals>
+    <string name="feed_planned_next">· next on %1$s</string>
     <string name="day_today">Today</string>
     <string name="day_today_long">Today, %1$s</string>
     <string name="day_yesterday">Yesterday</string>
