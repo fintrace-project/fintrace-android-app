@@ -1,6 +1,6 @@
 package com.github.melancholic.fintrace.core.ui
 
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -40,20 +40,25 @@ fun BalanceText(
     currency: String,
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
+    alignment: Alignment.Horizontal = Alignment.Start,
 ) {
-    val figure = formatMoney(Money(balance.amount, currency))
-    val shown = if (balance.estimated) stringResource(Res.string.balance_estimated, figure) else figure
-    val pending = pluralStringResource(Res.plurals.balance_pending, balance.waiting, balance.waiting)
-    FlowRow(modifier, itemVerticalAlignment = Alignment.CenterVertically) {
-        Figure(shown, Modifier, Color.Unspecified, style)
+    Column(modifier, horizontalAlignment = alignment) {
+        Figure(balanceFigure(balance, currency), Modifier, Color.Unspecified, style)
         if (balance.waiting > 0) {
             Text(
-                " · $pending",
+                pluralStringResource(Res.plurals.balance_pending, balance.waiting, balance.waiting),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
     }
+}
+
+// The line BalanceText draws, for a layout that has to know whether it fits.
+@Composable
+fun balanceFigure(balance: Balance, currency: String): String {
+    val figure = formatMoney(Money(balance.amount, currency))
+    return if (balance.estimated) stringResource(Res.string.balance_estimated, figure) else figure
 }
 
 // Smaller where it does not fit, never on two lines: a minus or the cents left on another line change the amount read.
