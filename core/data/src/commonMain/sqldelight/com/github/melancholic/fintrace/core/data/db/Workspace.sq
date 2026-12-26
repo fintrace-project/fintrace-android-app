@@ -19,3 +19,23 @@ INSERT INTO workspace VALUES ?;
 
 listed:
 SELECT * FROM workspace ORDER BY position, id;
+
+updateListed:
+UPDATE workspace
+SET position = ?, name = ?, status = ?, default_currency = ?, version = ?, touched_at = ?, gone = 0
+WHERE id = ?;
+
+setPresent:
+UPDATE workspace SET gone = 0 WHERE id = ?;
+
+setGone:
+UPDATE workspace SET gone = 1 WHERE id = ?;
+
+setPulled:
+UPDATE workspace SET pulled_version = ?, pulled_touched_at = ?, balances_day = ?, pulled_at = ? WHERE id = ?;
+
+setBalancesDay:
+UPDATE workspace SET balances_day = ? WHERE id = ?;
+
+deleteById:
+DELETE FROM workspace WHERE id = ?;

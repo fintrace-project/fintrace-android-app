@@ -44,3 +44,9 @@ ORDER BY a.name, a.id;
 
 byId:
 SELECT * FROM account WHERE id = ?;
+
+deleteLayer:
+DELETE FROM account_row WHERE workspace_id = ? AND layer = ?;
+
+setBalance:
+UPDATE account_row SET balance = ? WHERE id = ? AND layer = 0;

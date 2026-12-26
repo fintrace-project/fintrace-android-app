@@ -10,6 +10,7 @@ kotlin {
             implementation(project(":core:api"))
             implementation(project(":core:domain"))
             implementation(libs.koin.core)
+            implementation(libs.ktor.client.logging)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.sqldelight.coroutines)
         }
@@ -23,6 +24,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
         getByName("androidHostTest").dependencies {
+            implementation(libs.ktor.client.mock)
             implementation(libs.sqldelight.jvm.driver)
         }
     }

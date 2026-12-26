@@ -8,3 +8,8 @@ CREATE INDEX idx_balance_effect_account ON balance_effect (account_id);
 
 insertRow:
 INSERT INTO balance_effect VALUES ?;
+
+-- Also those whose write is gone.
+deleteOfWorkspace:
+DELETE FROM balance_effect
+WHERE write_seq NOT IN (SELECT seq FROM queued_write WHERE workspace_id <> ?);

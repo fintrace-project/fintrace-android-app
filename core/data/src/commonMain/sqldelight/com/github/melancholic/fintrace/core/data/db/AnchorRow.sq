@@ -25,3 +25,6 @@ INSERT INTO anchor_row VALUES ?;
 
 ofAccount:
 SELECT * FROM anchor WHERE account_id = ? ORDER BY occurred_at DESC, id DESC;
+
+deleteLayer:
+DELETE FROM anchor_row WHERE workspace_id = ? AND layer = ?;
