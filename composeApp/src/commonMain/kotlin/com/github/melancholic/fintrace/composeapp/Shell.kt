@@ -70,7 +70,7 @@ private fun TabBottomBar(tab: Tab, navigation: NavController) {
         onAdd = {
             // From an account's page the form opens on that account.
             val account = entry?.takeIf { it.destination.hasRoute(AccountRoute::class) }?.toRoute<AccountRoute>()?.accountId
-            navigation.navigate(if (add == AddTarget.ACCOUNT) AccountFormRoute() else EntryFormRoute(accountId = account))
+            navigation.openForm(if (add == AddTarget.ACCOUNT) AccountFormRoute() else EntryFormRoute(accountId = account))
         },
     )
 }
