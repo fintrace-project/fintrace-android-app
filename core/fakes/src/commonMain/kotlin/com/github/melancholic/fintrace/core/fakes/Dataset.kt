@@ -136,8 +136,8 @@ private class Household(
         (1..60 step 4).forEach { book.entry(Kind.EXPENSE, card, groceries, units(40), daysAgo(it, hour = 18)) }
         (3..60 step 7).forEach { book.entry(Kind.EXPENSE, cash, transport, units(10), daysAgo(it, hour = 8)) }
         (6..60 step 14).forEach { book.entry(Kind.EXPENSE, card, restaurants, units(30), daysAgo(it, hour = 20), "With friends") }
-        listOf(50, 20).forEach { book.transfer(leg(card, 100), leg(cash, 100), daysAgo(it, hour = 12), "1") }
-        book.transfer(leg(card, 200), leg(savings, 220), daysAgo(30, hour = 12), "1.1")
+        listOf(50, 20).forEach { book.transfer(leg(card, 100), leg(cash, 100), daysAgo(it, hour = 12), "1.000000") }
+        book.transfer(leg(card, 200), leg(savings, 220), daysAgo(30, hour = 12), "1.100000")
         book.balance(cash, units(200), daysAgo(5, hour = 21))
         book.entry(Kind.EXPENSE, card, transport, units(60), daysAgo(-7), "Monthly pass")
     }
@@ -225,7 +225,7 @@ private fun longBook(): Book {
     book.balance(savings, largest, daysAgo(40))
     book.entry(Kind.INCOME, cash, income, largest, daysAgo(3), long("Comment", COMMENT_LENGTH))
     book.entry(Kind.EXPENSE, savings, categories.first(), Amount(LARGEST - 10_000), daysAgo(2), long("Comment", COMMENT_LENGTH))
-    book.transfer(Transfer.Leg(savings, units(1)), Transfer.Leg(cash, units(1)), daysAgo(1), "1")
+    book.transfer(Transfer.Leg(savings, units(1)), Transfer.Leg(cash, units(1)), daysAgo(1), "1.000000")
     return book.build()
 }
 

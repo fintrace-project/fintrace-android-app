@@ -12,3 +12,8 @@ internal actual fun formatMagnitude(amount: Amount, currency: String): String = 
     maximumFractionDigits = 4
     format(BigDecimal.valueOf(amount.tenThousandths, 4).abs())
 }
+
+internal actual fun formatRate(rate: String): String = with(NumberFormat.getNumberInstance()) {
+    maximumFractionDigits = 6
+    format(BigDecimal(rate))
+}
