@@ -33,3 +33,8 @@ DerivedData/
 .vscode/
 
 .DS_Store
+
+# Source dumps hold real financial history; fixtures are synthetic.
+*.mok
+*.sqlite
+*.db
