@@ -1,0 +1,52 @@
+# CLAUDE.md
+
+The mobile app of fintrace, a personal finance ledger: Kotlin Multiplatform with Compose Multiplatform.
+Android first; iOS is a target of the same code. It is to work offline.
+
+## Stack
+
+Versions live in `gradle/libs.versions.toml` and **change only through the coordinator**: Kotlin 2.5.0,
+Compose Multiplatform 1.13.0 (Material 3), AGP 9.5.3, Gradle 9.9.4 on a JDK 21 daemon, Navigation Compose
+2.10.0, Koin 4.2.2, Spotless with ktlint 1.8.0. `compileSdk` 37.2, `targetSdk` 36, `minSdk` 29.
+
+## Modules
+
+| Module | Holds |
+| --- | --- |
+| `androidApp` | the Android application: activity, Koin start-up, manifest |
+| `composeApp` | `App()`, navigation, wiring; the iOS framework `ComposeApp` |
+| `core:api` | the client of fintrace's API |
+| `core:data` | the local database, the pull, the queue, the replay |
+| `core:auth` | sign-in and token storage |
+| `core:ui` | theme and shared components |
+| `feature:*` | one per screen group: overview, accounts, feed, forms, manage, statistics, settings |
+
+`build-logic` holds the convention plugins; a module's `build.gradle.kts` stays a few lines.
+
+- **No feature depends on another feature** (the build fails on it).
+- **No Compose in `core:api`, `core:data` or `core:auth`.**
+
+## Rules
+
+- Tests first, in `commonTest`.
+- An amount never passes through `Double`.
+- No money arithmetic beyond the balance estimate of pending writes (design record §3.7).
+- No real financial data in fixtures or screenshots.
+- Texts live in `composeResources/values/strings.xml` of the module that shows them; only the launcher label
+  is an Android resource.
+
+## Commands
+
+`JAVA_HOME` a JDK 21, `ANDROID_HOME` the Android SDK.
+
+```bash
+./gradlew :androidApp:assembleDebug        # build the debug APK
+./gradlew testAndroidHostTest              # host tests
+./gradlew spotlessCheck :androidApp:lintDebug
+./gradlew :composeApp:compileKotlinIosArm64   # iOS compile; linking needs macOS
+./gradlew :androidApp:installDebug         # install on the running emulator
+adb shell am start -n com.github.melancholic.fintrace/.MainActivity
+```
+
+A local build formats the Kotlin it compiles; CI only checks. From the emulator the local stack is
+`http://10.0.2.2:8100`; only a debug build may use cleartext, and only to that address.
