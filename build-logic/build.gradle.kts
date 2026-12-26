@@ -10,4 +10,9 @@ dependencies {
     implementation(libs.gradle.kotlin.serialization)
     implementation(libs.gradle.openapi.generator)
     implementation(libs.gradle.spotless)
+    testImplementation(kotlin("test"))
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
