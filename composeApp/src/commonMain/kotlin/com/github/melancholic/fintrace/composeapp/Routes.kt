@@ -14,6 +14,15 @@ internal data object ConnectionRoute
 @Serializable
 internal data object WorkspacesRoute
 
+@Serializable
+internal data object NewWorkspaceRoute
+
+// Into an existing NEW workspace.
+@Serializable
+internal data class ImportRoute(
+    val workspaceId: String
+)
+
 // The four tabs
 @Serializable
 internal data object OverviewRoute

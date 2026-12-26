@@ -23,6 +23,8 @@ import com.github.melancholic.fintrace.composeapp.resources.page_category_form
 import com.github.melancholic.fintrace.composeapp.resources.page_connection
 import com.github.melancholic.fintrace.composeapp.resources.page_done
 import com.github.melancholic.fintrace.composeapp.resources.page_entry_form
+import com.github.melancholic.fintrace.composeapp.resources.page_import
+import com.github.melancholic.fintrace.composeapp.resources.page_new_workspace
 import com.github.melancholic.fintrace.composeapp.resources.page_not_built
 import com.github.melancholic.fintrace.composeapp.resources.page_refused
 import com.github.melancholic.fintrace.composeapp.resources.page_settings
@@ -49,7 +51,16 @@ internal fun Pages(
     NavHost(navigation, startDestination = start, modifier) {
         composable<WelcomeRoute> { Placeholder(Res.string.page_welcome, onDone = back) }
         composable<ConnectionRoute> { Placeholder(Res.string.page_connection, back) }
-        composable<WorkspacesRoute> { Placeholder(Res.string.page_workspaces, back.takeIf { start != WorkspacesRoute }, onDone = back) }
+        composable<WorkspacesRoute> {
+            Placeholder(
+                Res.string.page_workspaces,
+                back.takeIf { start != WorkspacesRoute },
+                onDone = back,
+                next = Res.string.page_new_workspace to { navigation.navigate(NewWorkspaceRoute) },
+            )
+        }
+        composable<NewWorkspaceRoute> { Placeholder(Res.string.page_new_workspace, back) }
+        composable<ImportRoute> { Placeholder(Res.string.page_import, back) }
 
         navigation<OverviewTab>(startDestination = OverviewRoute) {
             composable<OverviewRoute> { Placeholder(Res.string.tab_overview) }
@@ -86,12 +97,14 @@ private fun NavGraphBuilder.account(back: () -> Unit) {
 private fun Placeholder(
     title: StringResource,
     onBack: (() -> Unit)? = null,
-    onDone: (() -> Unit)? = null
+    onDone: (() -> Unit)? = null,
+    next: Pair<StringResource, () -> Unit>? = null,
 ) {
     PageScaffold(stringResource(title), onBack = onBack) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).padding(16.dp)) {
             Text(stringResource(Res.string.page_not_built), color = MaterialTheme.colorScheme.onSurfaceVariant)
             onDone?.let { TextButton(it) { Text(stringResource(Res.string.page_done)) } }
+            next?.let { (label, open) -> TextButton(open) { Text(stringResource(label)) } }
         }
     }
 }
