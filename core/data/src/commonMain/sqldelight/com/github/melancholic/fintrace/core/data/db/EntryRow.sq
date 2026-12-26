@@ -75,3 +75,6 @@ LEFT JOIN category c ON c.id = e.category_id
 LEFT JOIN entry o ON o.id = e.id AND o.side = 'TARGET' AND e.side = 'SOURCE'
 LEFT JOIN account b ON b.id = o.account_id
 WHERE e.id = :id AND e.side <> 'TARGET';
+
+deleteLayer:
+DELETE FROM entry_row WHERE workspace_id = ? AND layer = ?;

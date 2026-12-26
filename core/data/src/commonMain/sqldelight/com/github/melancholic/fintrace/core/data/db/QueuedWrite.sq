@@ -21,3 +21,16 @@ SELECT COUNT(*) FROM queued_write WHERE state <> 'LANDED';
 
 workspacesWithWrites:
 SELECT DISTINCT workspace_id FROM queued_write WHERE state <> 'LANDED';
+
+unsettledOfWorkspace:
+SELECT COUNT(*) FROM queued_write WHERE workspace_id = ? AND state <> 'LANDED';
+
+-- Those layer 1 is made of.
+applicable:
+SELECT COUNT(*) FROM queued_write WHERE workspace_id = ? AND state <> 'REFUSED';
+
+deleteLanded:
+DELETE FROM queued_write WHERE workspace_id = ? AND state = 'LANDED';
+
+deleteOfWorkspace:
+DELETE FROM queued_write WHERE workspace_id = ?;

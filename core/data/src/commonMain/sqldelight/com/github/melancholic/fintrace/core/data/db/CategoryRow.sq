@@ -23,3 +23,6 @@ INSERT INTO category_row VALUES ?;
 
 ofWorkspace:
 SELECT * FROM category WHERE workspace_id = ?;
+
+deleteLayer:
+DELETE FROM category_row WHERE workspace_id = ? AND layer = ?;

@@ -16,9 +16,12 @@ internal const val USER = "u1"
 internal class TestFiles : DatabaseFiles {
     private val directory = Files.createTempDirectory("fintrace").toFile()
 
+    var broken = false
+
     fun file(userId: String) = File(directory, databaseFile(userId))
 
     override fun open(userId: String): SqlDriver {
+        check(!broken) { "cannot open" }
         val new = !file(userId).exists()
         val driver = JdbcSqliteDriver("jdbc:sqlite:${file(userId).path}")
         if (new) databaseSchema.create(driver)
