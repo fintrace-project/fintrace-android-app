@@ -15,6 +15,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -60,12 +61,17 @@ private fun TabTopBar(navigation: NavController) {
 
 @Composable
 private fun TabBottomBar(tab: Tab, navigation: NavController) {
-    val workspace by koinViewModel<ShellViewModel>().workspace.collectAsStateWithLifecycle()
+    val add by koinViewModel<ShellViewModel>().add.collectAsStateWithLifecycle()
+    val entry by navigation.currentBackStackEntryAsState()
     TabBar(
         selected = tab,
-        canAdd = workspace?.writable == true,
+        canAdd = add != null,
         onTab = { navigation.open(it, from = tab) },
-        onAdd = { navigation.navigate(EntryFormRoute()) },
+        onAdd = {
+            // From an account's page the form opens on that account.
+            val account = entry?.takeIf { it.destination.hasRoute(AccountRoute::class) }?.toRoute<AccountRoute>()?.accountId
+            navigation.navigate(if (add == AddTarget.ACCOUNT) AccountFormRoute() else EntryFormRoute(accountId = account))
+        },
     )
 }
 
