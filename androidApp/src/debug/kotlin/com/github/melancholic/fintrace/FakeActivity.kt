@@ -27,6 +27,7 @@ class FakeActivity : MainActivity() {
             single { world.localData }
             single { world.statistics }
             single { world.clock }
+            single { world.creation }
         },
     )
 

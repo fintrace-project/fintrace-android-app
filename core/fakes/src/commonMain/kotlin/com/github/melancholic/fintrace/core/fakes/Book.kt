@@ -58,6 +58,7 @@ internal class BookBuilder(
     private val status: WorkspaceStatus = WorkspaceStatus.ACTIVE,
     private val pulledAt: Instant? = NOW.instant,
     private val firstWriteClosesImport: Boolean = false,
+    private val defaultCurrency: String = "EUR",
 ) {
     private class Opened(
         val ref: AccountRef,
@@ -176,7 +177,7 @@ internal class BookBuilder(
             id,
             name,
             status,
-            defaultCurrency = "EUR",
+            defaultCurrency,
             pulledAt,
             gone = false,
             writable = status == WorkspaceStatus.NEW || status == WorkspaceStatus.ACTIVE,

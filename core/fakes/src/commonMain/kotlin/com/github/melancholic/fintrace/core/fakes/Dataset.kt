@@ -24,17 +24,26 @@ import kotlin.time.Duration.Companion.minutes
 
 internal val USER = User(id = fakeId(space = 9, number = 1), username = "user", name = "Test User", email = "user@example.com")
 
+internal enum class CreationEnd { DONE, REFUSED, PARTIAL, NO_ANSWER }
+
 internal class Dataset(
     val books: List<Book>,
     val session: SessionState = SessionState.SignedIn(USER, expired = false),
     val sync: SyncState = SyncState(lastPassAt = NOW.instant),
     val refused: List<RefusedWrite> = emptyList(),
+    val creationEnd: CreationEnd = CreationEnd.DONE,
 )
 
 internal fun datasetOf(scenario: Scenario): Dataset {
     val anHourAgo = NOW.instant - 1.hours
     return when (scenario) {
-        Scenario.ORDINARY -> Dataset(listOf(Household().book.build(), emptyBook(space = 2)))
+        Scenario.ORDINARY -> Dataset(ordinaryBooks())
+
+        Scenario.CREATION_REFUSED -> Dataset(ordinaryBooks(), creationEnd = CreationEnd.REFUSED)
+
+        Scenario.CREATION_PARTIAL -> Dataset(ordinaryBooks(), creationEnd = CreationEnd.PARTIAL)
+
+        Scenario.CREATION_NO_ANSWER -> Dataset(ordinaryBooks(), creationEnd = CreationEnd.NO_ANSWER)
 
         Scenario.EMPTY -> Dataset(listOf(emptyBook(space = 1)))
 
@@ -75,6 +84,8 @@ internal fun datasetOf(scenario: Scenario): Dataset {
         )
     }
 }
+
+private fun ordinaryBooks() = listOf(Household().book.build(), emptyBook(space = 2))
 
 private fun emptyBook(space: Int) = BookBuilder(
     space,
