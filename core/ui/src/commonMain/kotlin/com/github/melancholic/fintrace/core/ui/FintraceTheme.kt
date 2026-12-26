@@ -28,7 +28,7 @@ fun FintraceTheme(
 ) {
     val scheme = remember(accent, dark) { if (dark) darkScheme(accent?.dark) else lightScheme(accent?.light) }
     CompositionLocalProvider(LocalFintraceColors provides if (dark) DarkColors else LightColors) {
-        MaterialTheme(colorScheme = scheme, shapes = SHAPES, content = content)
+        MaterialTheme(colorScheme = scheme, shapes = SHAPES, typography = fintraceTypography(), content = content)
     }
 }
 
