@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_title">Operations</string>
+    <string name="feed_loading">Loading</string>
+    <string name="feed_none">No operations yet</string>
+    <string name="feed_none_text">What you add shows here, newest first.</string>
+</resources>
