@@ -6,3 +6,15 @@ CREATE TABLE cached_answer (
   fetched_at   INTEGER NOT NULL,
   PRIMARY KEY (workspace_id, request)
 );
+
+insertRow:
+INSERT OR REPLACE INTO cached_answer VALUES ?;
+
+-- The newest answer of one kind, whatever its parameters.
+latest:
+SELECT body, fetched_at FROM cached_answer
+WHERE workspace_id = ? AND request LIKE :pattern
+ORDER BY fetched_at DESC LIMIT 1;
+
+deleteLike:
+DELETE FROM cached_answer WHERE workspace_id = ? AND request LIKE :pattern;
