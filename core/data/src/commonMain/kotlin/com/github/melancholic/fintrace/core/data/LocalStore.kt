@@ -14,6 +14,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -49,6 +50,7 @@ internal class LocalStore(
     private val session: Session,
     scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+    private val health: LocalCopyHealth = LocalCopyHealth(),
 ) {
     private var opened: LocalFile? = null
 
@@ -89,7 +91,11 @@ internal class LocalStore(
     // Answers at once and again after every change; `empty` while there is no file.
     fun <T> watch(empty: T, read: LocalDatabase.() -> T): Flow<T> = userFile
         .flatMapLatest { it?.watch(read) ?: flowOf(empty) }
-        .distinctUntilChanged()
+        // The flow ends here: who watches again after a retry opens the file again.
+        .catch {
+            logFailure("read", it)
+            health.fail()
+        }.distinctUntilChanged()
 
     suspend fun erase() {
         val user = userOf(session.state.value) ?: return
@@ -99,6 +105,8 @@ internal class LocalStore(
             opened?.close()
             opened = null
             files.delete(user)
+            // What could not be read is gone.
+            health.retry()
         }
     }
 }
