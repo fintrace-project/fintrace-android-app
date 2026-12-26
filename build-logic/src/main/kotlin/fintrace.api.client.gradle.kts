@@ -85,6 +85,9 @@ val generate = tasks.named("openApiGenerate") {
     inputs.file(".openapi-generator-ignore")
 }
 
+// A release build looks for baseline profiles beside the generated sources.
+tasks.matching { it.name == "prepareAndroidMainArtProfile" }.configureEach { dependsOn(generate) }
+
 kotlin {
     sourceSets {
         commonMain {
