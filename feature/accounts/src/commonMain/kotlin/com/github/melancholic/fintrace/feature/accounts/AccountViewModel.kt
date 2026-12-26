@@ -9,23 +9,20 @@ import com.github.melancholic.fintrace.core.domain.FeedPage
 import com.github.melancholic.fintrace.core.domain.Ledger
 import com.github.melancholic.fintrace.core.domain.PhoneClock
 import com.github.melancholic.fintrace.core.domain.Sync
+import com.github.melancholic.fintrace.core.ui.FeedPaging
 import com.github.melancholic.fintrace.core.ui.FirstPull
 import com.github.melancholic.fintrace.core.ui.firstPull
 import com.github.melancholic.fintrace.core.ui.planned
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.LocalDate
-
-internal const val PAGE = 50
 
 sealed interface AccountState {
     data object Loading : AccountState
@@ -53,8 +50,7 @@ class AccountViewModel(
     private val sync: Sync,
     clock: PhoneClock,
 ) : ViewModel() {
-    private val limit = MutableStateFlow(PAGE)
-    private var shown = PAGE
+    private val paging = FeedPaging()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<AccountState> = ledger.openWorkspace()
@@ -64,7 +60,7 @@ class AccountViewModel(
             } else if (workspace.pulledAt == null) {
                 sync.state.map { AccountState.NeverPulled(firstPull(workspace.status, it)) }
             } else {
-                combine(ledger.accounts(workspace.id), feed(), clock.today) { accounts, page, today ->
+                combine(ledger.accounts(workspace.id), paging.pages { ledger.feed(id, it) }, clock.today) { accounts, page, today ->
                     val account = accounts.find { it.id == id } ?: return@combine AccountState.Gone
                     val (planned, past) = page.items.partition { it.planned }
                     AccountState.Loaded(account, workspace.writable, today, planned, past, page.hasOlder)
@@ -74,22 +70,5 @@ class AccountViewModel(
 
     fun retry() = sync.request()
 
-    fun older() {
-        // Once per page shown, however often the end of the list comes into view.
-        if (limit.value <= shown) limit.value = shown + PAGE
-    }
-
-    // The feed starts with what is planned: a longer one is asked for until it reaches past today.
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun feed(): Flow<FeedPage> = limit.flatMapLatest { wanted ->
-        ledger.feed(id, wanted).mapNotNull { page ->
-            if (page.hasOlder && page.items.all { it.planned }) {
-                limit.value = wanted * 2
-                null
-            } else {
-                shown = wanted
-                page
-            }
-        }
-    }
+    fun older() = paging.older()
 }
