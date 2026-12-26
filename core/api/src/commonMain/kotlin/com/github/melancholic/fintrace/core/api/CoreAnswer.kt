@@ -1,16 +1,19 @@
 package com.github.melancholic.fintrace.core.api
 
 import com.github.melancholic.fintrace.core.api.contract.FieldError
-import com.github.melancholic.fintrace.core.api.contract.client.infrastructure.HttpResponse
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.BadContentTypeFormatException
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
-import kotlinx.serialization.Serializable
+import io.ktor.http.isSuccess
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
 
 // Not the generated CoreProblem: its `code` is an enum, and a code Core adds later must still be read.
-@Serializable
 data class Problem(
     val code: String,
     val title: String? = null,
@@ -19,35 +22,58 @@ data class Problem(
     val errors: List<FieldError> = emptyList(),
 )
 
-sealed class CoreAnswerException(
-    val status: Int,
-    message: String,
-) : Exception(message)
-
+// Core refused this write (design record §3.7): sent again, it would be refused again.
 class CoreRefusal(
-    status: Int,
+    val status: Int,
     val problem: Problem,
-) : CoreAnswerException(status, "$status ${problem.code}")
+) : Exception("$status ${problem.code}")
 
-// A proxy's or a portal's answer: nothing in it says what Core made of the request.
-class ForeignAnswer(
-    status: Int,
-) : CoreAnswerException(status, "$status, not an answer of Core")
+// Nothing here says what Core made of the request.
+class NoVerdict(
+    val status: Int,
+    val problem: Problem? = null,
+) : Exception("$status, no verdict of Core")
 
-suspend fun <T : Any> HttpResponse<T>.bodyOrThrow(): T {
-    val type = response.contentType()
-    if (success) {
+// A sign-in or a limit in the way, not the write itself.
+private val NOT_ABOUT_THE_WRITE = setOf(401, 403, 429)
+
+internal suspend fun requireSuccess(response: HttpResponse) {
+    val status = response.status.value
+    val type =
+        try {
+            response.contentType()
+        } catch (_: BadContentTypeFormatException) {
+            throw NoVerdict(status)
+        }
+    if (response.status.isSuccess()) {
         // A captive portal answers 200 too.
-        val fromCore = status == HttpStatusCode.NoContent.value || type?.match(ContentType.Application.Json) == true
-        return if (fromCore) body() else throw ForeignAnswer(status)
+        if (status == HttpStatusCode.NoContent.value || type?.match(ContentType.Application.Json) == true) return
+        throw NoVerdict(status)
     }
-    val problem =
-        if (type?.match(ContentType.Application.ProblemJson) == true) parseProblem(response.bodyAsText()) else null
-    throw problem?.let { CoreRefusal(status, it) } ?: ForeignAnswer(status)
+    val problem = if (type?.match(ContentType.Application.ProblemJson) == true) readProblem(response) else null
+    if (problem != null && problem.code.isNotBlank() && status in 400..499 && status !in NOT_ABOUT_THE_WRITE) {
+        throw CoreRefusal(status, problem)
+    }
+    throw NoVerdict(status, problem)
 }
 
-private fun parseProblem(body: String): Problem? = try {
-    CoreJson.decodeFromString<Problem>(body)
-} catch (_: SerializationException) {
-    null
+// Field by field: odd details must not cost a refusal its code.
+private suspend fun readProblem(response: HttpResponse): Problem? {
+    val json =
+        try {
+            CoreJson.parseToJsonElement(response.bodyAsText()) as? JsonObject
+        } catch (_: IllegalArgumentException) {
+            // Not JSON, or a charset nobody knows.
+            null
+        } ?: return null
+
+    fun text(name: String) = (json[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    val errors =
+        try {
+            json["errors"]?.let { CoreJson.decodeFromJsonElement<List<FieldError>>(it) }
+        } catch (_: SerializationException) {
+            null
+        }
+    return text("code")?.let { Problem(it, text("title"), text("detail"), text("traceId"), errors.orEmpty()) }
 }

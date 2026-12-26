@@ -20,6 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 
 private const val OPERATION = """{"cursor":"c1","id":"o1","accountId":"a1","currency":"EUR","categoryId":"k1",
@@ -39,6 +40,11 @@ private const val DIFFERENCE = """{"cursor":"c4","anchorId":"b1","amount":-0.5,
     "occurredAt":"2026-12-22T09:00:00+02:00","type":"DIFFERENCE"}"""
 
 private fun page(vararg items: String) = """{"items":[${items.joinToString()}],"page":{"older":"next","newer":null}}"""
+
+private const val PROBLEM_JSON = "application/problem+json"
+
+private fun problem(code: String) = """{"title":"Problem","detail":"Refused","code":"$code","traceId":"tr-1",
+    "errors":[{"field":"id","message":"taken"}]}"""
 
 class CoreClientTest {
     private val requests = mutableListOf<HttpRequestData>()
@@ -61,7 +67,7 @@ class CoreClientTest {
     fun `a page of the workspace feed reads each item by its type`() = runTest {
         val transfer = """{$TRANSFER_HEAD,$LEGS}"""
 
-        val page = client(page(OPERATION, transfer)).workspaces.getWorkspaceFeed("w1").bodyOrThrow()
+        val page = client(page(OPERATION, transfer)).workspaces.getWorkspaceFeed("w1").body()
 
         val operation = assertIs<WorkspaceFeedItemDTO.Operation>(page.items[0]).item
         assertEquals(123_400, operation.amount.toTenThousandths())
@@ -78,7 +84,7 @@ class CoreClientTest {
         val transfer = """{$TRANSFER_HEAD,$LEGS,"side":"SOURCE","amount":-100}"""
 
         val items = client(page(OPERATION, transfer, ANCHOR, DIFFERENCE))
-            .accounts.getAccountFeed("w1", "a1").bodyOrThrow().items
+            .accounts.getAccountFeed("w1", "a1").body().items
 
         assertEquals("o1", assertIs<AccountFeedItemDTO.Operation>(items[0]).item.id)
         assertEquals(TransferSide.SOURCE, assertIs<AccountFeedItemDTO.Transfer>(items[1]).item.side)
@@ -90,7 +96,7 @@ class CoreClientTest {
     fun `an unknown feed item type fails by name`() = runTest {
         val failure = assertFailsWith<Exception> {
             client(page(OPERATION, """{"cursor":"c9","type":"PLANNED"}"""))
-                .workspaces.getWorkspaceFeed("w1").bodyOrThrow()
+                .workspaces.getWorkspaceFeed("w1").body()
         }
 
         val cause = generateSequence<Throwable>(failure) { it.cause }.first { it is SerializationException }
@@ -100,7 +106,7 @@ class CoreClientTest {
     @Test
     fun `a type of the other feed is unknown too`() = runTest {
         val failure = assertFailsWith<Exception> {
-            client(page(ANCHOR)).workspaces.getWorkspaceFeed("w1").bodyOrThrow()
+            client(page(ANCHOR)).workspaces.getWorkspaceFeed("w1").body()
         }
 
         val cause = generateSequence<Throwable>(failure) { it.cause }.first { it is SerializationException }
@@ -120,7 +126,7 @@ class CoreClientTest {
                 kind = OperationKind.EXPENSE,
                 accountId = "a1",
             ),
-        ).bodyOrThrow()
+        ).body()
 
         val request = requests.single()
         assertEquals(HttpMethod.Post, request.method)
@@ -138,70 +144,124 @@ class CoreClientTest {
     fun `an offset in a query keeps its plus sign`() = runTest {
         client(page()).workspaces
             .getWorkspaceFeed("w1", from = OffsetTimestamp.parse("2026-12-01T00:00:00+02:00"))
-            .bodyOrThrow()
+            .body()
 
         assertContains(requests.single().url.toString(), "from=2026-12-01T00%3A00%3A00%2B02%3A00")
     }
 
     @Test
     fun `without a token no authorization is sent`() = runTest {
-        client(page(), token = null).workspaces.getWorkspaceFeed("w1").bodyOrThrow()
+        client(page(), token = null).workspaces.getWorkspaceFeed("w1").body()
 
         assertEquals(null, requests.single().headers[HttpHeaders.Authorization])
     }
 
     @Test
-    fun `a problem of Core is read with its status and code`() = runTest {
-        val problem = """{"title":"Conflict","status":409,"detail":"The id is taken","code":"ADDED_LATER",
-            "errors":[{"field":"id","message":"taken"}]}"""
-
-        val refusal = assertFailsWith<CoreRefusal> {
-            client(problem, HttpStatusCode.Conflict, "application/problem+json")
-                .operations.cancelOperation("w1", "o1").bodyOrThrow()
-        }
-
-        assertEquals(409, refusal.status)
-        assertEquals("ADDED_LATER", refusal.problem.code)
-        assertEquals("id", refusal.problem.errors.single().field)
-    }
-
-    @Test
-    fun `an HTML 403 is not an answer of Core`() = runTest {
-        val failure = assertFailsWith<ForeignAnswer> {
-            client("<html>Access denied</html>", HttpStatusCode.Forbidden, "text/html")
-                .workspaces.getWorkspaces().bodyOrThrow()
-        }
-
-        assertEquals(403, failure.status)
-    }
-
-    @Test
-    fun `an error without a code is not an answer of Core`() = runTest {
-        listOf(
-            "application/problem+json" to """{"status":502,"title":"Bad gateway"}""",
-            "application/problem+json" to "truncated {",
-            "application/json" to """{"code":"NOT_FOUND"}""",
-        ).forEach { (contentType, body) ->
-            val failure = assertFailsWith<ForeignAnswer>(body) {
-                client(body, HttpStatusCode.BadGateway, contentType)
-                    .workspaces.getWorkspaces().bodyOrThrow()
+    fun `a 4xx with a code is a refusal, thrown even when the result is ignored`() = runTest {
+        listOf(400, 404, 409).forEach { status ->
+            val refusal = assertFailsWith<CoreRefusal> {
+                client(problem("ADDED_LATER"), HttpStatusCode.fromValue(status), PROBLEM_JSON)
+                    .operations.cancelOperation("w1", "o1")
             }
-            assertEquals(502, failure.status)
+
+            assertEquals(status, refusal.status)
+            assertEquals("ADDED_LATER", refusal.problem.code)
+            assertEquals("tr-1", refusal.problem.traceId)
+            assertEquals("id", refusal.problem.errors.single().field)
+        }
+    }
+
+    @Test
+    fun `no sign-in, a limit and a server's failure are no verdict, code or not`() = runTest {
+        listOf(401 to "INVALID_TOKEN", 403 to "NOT_FOUND", 429 to "NOT_FOUND", 500 to "INTERNAL", 502 to "UPSTREAM_UNAVAILABLE")
+            .forEach { (status, code) ->
+                val answer = assertFailsWith<NoVerdict> {
+                    client(problem(code), HttpStatusCode.fromValue(status), PROBLEM_JSON)
+                        .operations.cancelOperation("w1", "o1")
+                }
+
+                assertEquals(status, answer.status)
+                assertEquals(code, answer.problem?.code)
+                assertEquals("tr-1", answer.problem?.traceId)
+            }
+    }
+
+    @Test
+    fun `an error without a code of Core's problem is no verdict`() = runTest {
+        listOf(
+            PROBLEM_JSON to problem(" "),
+            PROBLEM_JSON to """{"status":409,"title":"Conflict"}""",
+            PROBLEM_JSON to """{"code":409}""",
+            PROBLEM_JSON to "truncated {",
+            "application/json" to """{"code":"NOT_FOUND"}""",
+            "text/html" to "<html>Access denied</html>",
+        ).forEach { (contentType, body) ->
+            val answer = assertFailsWith<NoVerdict>(body) {
+                client(body, HttpStatusCode.Conflict, contentType).workspaces.getWorkspaces()
+            }
+            assertEquals(409, answer.status)
+        }
+    }
+
+    @Test
+    fun `a refusal keeps its code when the rest is odd`() = runTest {
+        listOf("null", """[{"field":"id","message":null}]""", """"none"""").forEach { errors ->
+            val body = """{"code":"ID_TAKEN","title":"Conflict","detail":"Taken","traceId":"tr-1","errors":$errors}"""
+
+            val refusal = assertFailsWith<CoreRefusal>(errors) {
+                client(body, HttpStatusCode.Conflict, PROBLEM_JSON).operations.cancelOperation("w1", "o1")
+            }
+
+            assertEquals("ID_TAKEN", refusal.problem.code)
+            assertEquals("Conflict", refusal.problem.title)
+            assertEquals("Taken", refusal.problem.detail)
+            assertEquals("tr-1", refusal.problem.traceId)
         }
     }
 
     @Test
     fun `a sign-in page or a redirect is not taken for success`() = runTest {
         listOf(HttpStatusCode.OK, HttpStatusCode.Found).forEach { status ->
-            assertFailsWith<ForeignAnswer> {
-                client("<html>Sign in</html>", status, "text/html")
-                    .operations.cancelOperation("w1", "o1").bodyOrThrow()
+            assertFailsWith<NoVerdict> {
+                client("<html>Sign in</html>", status, "text/html").operations.cancelOperation("w1", "o1")
             }
         }
     }
 
     @Test
+    fun `a malformed content type is no verdict`() = runTest {
+        listOf(HttpStatusCode.OK, HttpStatusCode.NoContent, HttpStatusCode.Conflict).forEach { status ->
+            val answer = assertFailsWith<NoVerdict> {
+                client("{}", status, "garbage").operations.cancelOperation("w1", "o1")
+            }
+            assertEquals(status.value, answer.status)
+        }
+    }
+
+    @Test
+    fun `a body that does not decode leaves none of its values in the failure`() = runTest {
+        val good = OPERATION
+        listOf(
+            good.replace("12.3400", "\"777.7777\""),
+            good.replace("12.3400", "777secret"),
+            good.replace("12.3400", "{\"v\":777}"),
+            good.replace("\"comment\":null", "\"comment\":{\"v\":\"secret\"}"),
+            good.replace("\"comment\":null", "\"comment\":\"secret\"").replace("12.3400", "777 777"),
+            good.replace("2026-12-24T10:15:30+02:00", "2026-12-24T10:15:30"),
+        ).map { page(it) }.plus(page(good.replace("\"comment\":null", "\"comment\":\"secret 777\"")).dropLast(40))
+            .forEach { body ->
+                val failure = assertFailsWith<Exception>(body) { client(body).workspaces.getWorkspaceFeed("w1").body() }
+
+                generateSequence<Throwable>(failure) { it.cause }.forEach { cause ->
+                    listOf("777", "secret", "2026-12", "12.34").forEach { value ->
+                        assertFalse(value in cause.toString(), "$value in $cause")
+                    }
+                }
+            }
+    }
+
+    @Test
     fun `an empty 204 is success`() = runTest {
-        client("", HttpStatusCode.NoContent, "text/plain").operations.cancelOperation("w1", "o1").bodyOrThrow()
+        client("", HttpStatusCode.NoContent, "text/plain").operations.cancelOperation("w1", "o1").body()
     }
 }

@@ -23,9 +23,12 @@ data class OffsetTimestamp(
     }
 
     companion object {
-        fun parse(text: String): OffsetTimestamp {
+        fun parse(text: String): OffsetTimestamp = try {
             val parsed = DateTimeComponents.Formats.ISO_DATE_TIME_OFFSET.parse(text)
-            return OffsetTimestamp(parsed.toLocalDateTime(), parsed.toUtcOffset())
+            OffsetTimestamp(parsed.toLocalDateTime(), parsed.toUtcOffset())
+        } catch (_: IllegalArgumentException) {
+            // The cause quotes the text.
+            throw IllegalArgumentException("Not a date-time with an offset")
         }
     }
 }

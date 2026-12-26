@@ -27,7 +27,8 @@ value class Decimal(
     private val literal: String,
 ) {
     init {
-        require(JSON_NUMBER.matches(literal)) { "Not a JSON number: $literal" }
+        // No value in any of these messages: they end up in logs.
+        require(JSON_NUMBER.matches(literal)) { "Not a JSON number" }
     }
 
     fun toTenThousandths(): Long {
@@ -44,7 +45,7 @@ value class Decimal(
 
     override fun toString(): String = literal
 
-    private fun outOfRange(): Nothing = throw ArithmeticException("$literal is not a whole number of ten-thousandths within Long")
+    private fun outOfRange(): Nothing = throw ArithmeticException("Not a whole number of ten-thousandths within Long")
 
     companion object {
         fun ofTenThousandths(value: Long): Decimal {
@@ -66,7 +67,7 @@ internal object DecimalSerializer : KSerializer<Decimal> {
 
     override fun deserialize(decoder: Decoder): Decimal {
         val primitive = (decoder as JsonDecoder).decodeJsonElement().jsonPrimitive
-        if (primitive.isString) throw SerializationException("A number came as a string: $primitive")
+        if (primitive.isString) throw SerializationException("A number came as a string")
         return Decimal(primitive.content)
     }
 }

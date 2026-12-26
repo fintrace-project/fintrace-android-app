@@ -11,6 +11,8 @@ import com.github.melancholic.fintrace.core.api.contract.api.UsersApi
 import com.github.melancholic.fintrace.core.api.contract.api.WorkspacesApi
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpResponseValidator
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.logging.LogLevel
@@ -20,6 +22,10 @@ import io.ktor.client.plugins.logging.SIMPLE
 import io.ktor.client.request.bearerAuth
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
+import kotlin.time.Duration.Companion.seconds
+
+private val CONNECT_TIMEOUT = 10.seconds
+private val REQUEST_TIMEOUT = 30.seconds
 
 // The engine stays the caller's to close.
 class CoreClient(
@@ -31,6 +37,12 @@ class CoreClient(
         HttpClient(engine) {
             // A redirect is a sign-in page or a proxy, never Core: followed, it could read as a 200.
             followRedirects = false
+            // In the client, so a call whose result nobody reads still throws.
+            HttpResponseValidator { validateResponse(::requireSuccess) }
+            install(HttpTimeout) {
+                connectTimeoutMillis = CONNECT_TIMEOUT.inWholeMilliseconds
+                requestTimeoutMillis = REQUEST_TIMEOUT.inWholeMilliseconds
+            }
             install(ContentNegotiation) { json(CoreJson) }
             install(
                 createClientPlugin("BearerToken") {

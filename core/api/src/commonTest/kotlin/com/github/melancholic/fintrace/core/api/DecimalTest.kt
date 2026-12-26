@@ -7,6 +7,7 @@ import kotlinx.serialization.json.encodeToJsonElement
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class DecimalTest {
@@ -70,6 +71,18 @@ class DecimalTest {
         listOf("", "1.", ".5", "+1", "01", "NaN", "Infinity", "1,5", "1}").forEach { literal ->
             assertFailsWith<IllegalArgumentException>(literal) { Decimal(literal) }
         }
+    }
+
+    @Test
+    fun `a refused value is not in the message`() {
+        val notNumber = assertFailsWith<IllegalArgumentException> { Decimal("777secret") }
+        val tooLong = assertFailsWith<ArithmeticException> { Decimal("777.77777").toTenThousandths() }
+        val noOffset = assertFailsWith<IllegalArgumentException> { OffsetTimestamp.parse("2026-12-24T10:15:30") }
+
+        generateSequence<Throwable>(noOffset) { it.cause }
+            .plus(notNumber)
+            .plus(tooLong)
+            .forEach { assertFalse("777" in it.toString() || "2026" in it.toString(), it.toString()) }
     }
 
     @Test
