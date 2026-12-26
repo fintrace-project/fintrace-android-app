@@ -29,7 +29,7 @@ jobs:
 
       # `clean`: an incremental build can hide a compile error in the test sources.
       - name: Build
-        run: ./gradlew --no-daemon clean :androidApp:assembleDebug testAndroidHostTest spotlessCheck :androidApp:lintDebug
+        run: ./gradlew --no-daemon clean :androidApp:assembleDebug :androidApp:assembleRelease testAndroidHostTest spotlessCheck :androidApp:lintDebug
 
       - name: Compile for iOS
         run: ./gradlew --no-daemon :composeApp:compileKotlinIosArm64
