@@ -1,5 +1,7 @@
 import java.io.IOException
 import java.net.URI
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
@@ -24,11 +26,22 @@ val fetchCoreSpec = tasks.register("fetchCoreSpec") {
     outputs.file(download)
     doLast {
         val target = download.get().asFile.apply { parentFile.mkdirs() }
+        val partial = target.resolveSibling("${target.name}.part")
         try {
-            URI(url).toURL().openStream().use { input -> target.outputStream().use { input.copyTo(it) } }
+            val connection = URI(url).toURL().openConnection()
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 30_000
+            connection.getInputStream().use { input -> partial.outputStream().use { input.copyTo(it) } }
+            // A dropped connection ends the stream like a complete one.
+            val declared = connection.contentLengthLong
+            if (declared >= 0 && partial.length() != declared) {
+                throw IOException("Got ${partial.length()} of $declared bytes")
+            }
+            Files.move(partial.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } catch (e: IOException) {
-            target.delete()
             throw GradleException("Cannot fetch $url. Use -PcoreSpec=<path> for an unreleased spec.", e)
+        } finally {
+            partial.delete()
         }
     }
 }
