@@ -1,4 +1,4 @@
-rootProject.name = "fintrace-android-app"
+rootProject.name = "fintrace-mobile-app"
 
 pluginManagement {
     includeBuild("build-logic")

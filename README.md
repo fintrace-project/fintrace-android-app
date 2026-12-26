@@ -1,4 +1,4 @@
-# fintrace-android-app
+# fintrace-mobile-app
 
 The mobile app of fintrace, a personal finance ledger. It is to work offline: what is entered on the phone
 will be kept there and sent to fintrace once the phone is online again.
