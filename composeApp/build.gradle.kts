@@ -8,6 +8,7 @@ kotlin {
         target.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
+            binaryOption("bundleId", "com.github.melancholic.fintrace.ComposeApp")
         }
     }
 

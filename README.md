@@ -1,7 +1,7 @@
 # fintrace-android-app
 
-The mobile app of fintrace, a personal finance ledger. It works offline: what is entered on the phone is
-kept there and sent to fintrace once the phone is online again.
+The mobile app of fintrace, a personal finance ledger. It is to work offline: what is entered on the phone
+will be kept there and sent to fintrace once the phone is online again.
 
 Kotlin Multiplatform with Compose Multiplatform. Android comes first; iOS is a target of the same code.
 
