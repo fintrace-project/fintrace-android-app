@@ -6,6 +6,10 @@
         <item quantity="other">%1$d pending</item>
     </plurals>
     <string name="page_back">Back</string>
+    <string name="day_today">Today</string>
+    <string name="day_today_long">Today, %1$s</string>
+    <string name="day_yesterday">Yesterday</string>
+    <string name="day_yesterday_long">Yesterday, %1$s</string>
     <string name="status_offline">Offline</string>
     <string name="status_unavailable">fintrace does not answer</string>
     <string name="status_sign_in">Sign in again to sync</string>
