@@ -25,7 +25,7 @@ private fun Accounts(scenario: Scenario) = Preview(
     scenario,
     read = { workspace ->
         val (archived, live) = ledger.accounts(workspace).first().partition { it.archived }
-        AccountsState.Loaded(live, archived)
+        AccountsState.Loaded(live, archived, writable = true)
     },
-    page = { AccountsContent(it, onAccount = {}) },
+    page = { AccountsContent(it, onAccount = {}, onAdd = {}, onRetry = {}) },
 )
