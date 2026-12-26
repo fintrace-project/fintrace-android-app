@@ -10,6 +10,7 @@ import com.github.melancholic.fintrace.core.domain.Write
 import com.github.melancholic.fintrace.core.domain.newId
 import com.github.melancholic.fintrace.core.fakes.FakeWorld
 import com.github.melancholic.fintrace.core.fakes.Scenario
+import com.github.melancholic.fintrace.core.ui.FEED_PAGE
 import com.github.melancholic.fintrace.core.ui.FirstPull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -81,11 +82,11 @@ class AccountViewModelTest {
     fun `the feed is read on until past what is planned`() = runTest {
         val world = FakeWorld(Scenario.ORDINARY)
         val card = world.account("Card")
-        world.spend(card, OccurredAt.parse("2027-03-01T09:00:00+02:00"), times = PAGE * 2)
+        world.spend(card, OccurredAt.parse("2027-03-01T09:00:00+02:00"), times = FEED_PAGE * 2)
 
         val state = collected(world, card).loaded()
 
-        assertEquals(PAGE * 2 + 1, state.planned.size)
+        assertEquals(FEED_PAGE * 2 + 1, state.planned.size)
         assertTrue(state.past.isNotEmpty())
     }
 
@@ -93,7 +94,7 @@ class AccountViewModelTest {
     fun `older entries are fetched on request`() = runTest {
         val world = FakeWorld(Scenario.ORDINARY)
         val card = world.account("Card")
-        world.spend(card, world.clock.now(), times = PAGE)
+        world.spend(card, world.clock.now(), times = FEED_PAGE)
         val model = collected(world, card)
         val first = model.loaded()
         assertTrue(first.hasOlder)
