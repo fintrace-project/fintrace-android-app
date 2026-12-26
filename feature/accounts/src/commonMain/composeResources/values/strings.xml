@@ -6,4 +6,8 @@
     <string name="accounts_archived">Archived</string>
     <string name="account_not_sent">Pending</string>
     <string name="accounts_add">Add an account</string>
+    <string name="account_edit">Edit the account</string>
+    <string name="account_record_balance">Record balance</string>
+    <string name="account_no_entries">Nothing on this account yet</string>
+    <string name="account_gone">This account is not here any more</string>
 </resources>
