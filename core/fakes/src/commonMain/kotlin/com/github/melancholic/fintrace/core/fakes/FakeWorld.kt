@@ -28,7 +28,10 @@ import com.github.melancholic.fintrace.core.domain.Totals
 import com.github.melancholic.fintrace.core.domain.Transfer
 import com.github.melancholic.fintrace.core.domain.TransferContent
 import com.github.melancholic.fintrace.core.domain.TransferId
+import com.github.melancholic.fintrace.core.domain.WorkspaceCreation
+import com.github.melancholic.fintrace.core.domain.WorkspaceDraft
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
+import com.github.melancholic.fintrace.core.domain.WorkspaceStatus
 import com.github.melancholic.fintrace.core.domain.Write
 import com.github.melancholic.fintrace.core.domain.WriteId
 import kotlinx.coroutines.flow.Flow
@@ -50,6 +53,8 @@ class FakeWorld(
 
     // What a test asserts on.
     val submitted = MutableStateFlow<List<Write>>(emptyList())
+    val drafts = MutableStateFlow<List<WorkspaceDraft>>(emptyList())
+    private var added = 0
 
     val ledger: Ledger = object : Ledger {
         override fun workspaces() = books.map { all -> all.map { it.workspace } }
@@ -159,6 +164,8 @@ class FakeWorld(
         override fun totals(workspace: WorkspaceId) = books.map { all -> all.of(workspace)?.let(::totalsOf) }
     }
 
+    val creation: WorkspaceCreation = FakeCreation(data.creationEnd, drafts, ::addWorkspace, ::activate)
+
     // Stands still at 2027-02-03 10:00, +02:00.
     val clock: PhoneClock = object : PhoneClock {
         override fun now() = NOW
@@ -169,6 +176,32 @@ class FakeWorld(
     }
 
     private fun entries() = books.value.flatMap { it.entries }
+
+    // A new workspace as its first pull would find it, less what was sent into it.
+    private fun addWorkspace(name: String, currency: String): WorkspaceId {
+        val book = BookBuilder(
+            // Past the spaces of the scenarios' own ids.
+            space = 4 + added++,
+            name,
+            WorkspaceStatus.NEW,
+            firstWriteClosesImport = true,
+            defaultCurrency = currency,
+        ).systemCategories().build()
+        books.update { it + book }
+        return book.workspace.id
+    }
+
+    private fun activate(id: WorkspaceId) {
+        books.update { all ->
+            all.map {
+                if (it.workspace.id != id) {
+                    it
+                } else {
+                    it.copy(workspace = it.workspace.copy(status = WorkspaceStatus.ACTIVE, firstWriteClosesImport = false))
+                }
+            }
+        }
+    }
 }
 
 private fun List<Book>.of(id: WorkspaceId?) = find { it.workspace.id == id }

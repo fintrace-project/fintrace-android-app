@@ -24,4 +24,9 @@ enum class Scenario {
     SIGNED_OUT,
     SIGN_IN_EXPIRED,
     CLOCK_AHEAD,
+
+    // ORDINARY, where creating a workspace does not end well. In every other scenario it does.
+    CREATION_REFUSED,
+    CREATION_PARTIAL,
+    CREATION_NO_ANSWER,
 }
