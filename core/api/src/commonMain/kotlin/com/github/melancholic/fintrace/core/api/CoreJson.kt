@@ -8,6 +8,8 @@ import kotlinx.serialization.json.Json
 val CoreJson =
     Json {
         ignoreUnknownKeys = true
+        // An enum value added later reads as null where null is allowed, and fails where it would change a meaning.
+        coerceInputValues = true
         // Its messages otherwise quote the input, and failures get logged: amounts, comments.
         exceptionsWithDebugInfo = false
     }
