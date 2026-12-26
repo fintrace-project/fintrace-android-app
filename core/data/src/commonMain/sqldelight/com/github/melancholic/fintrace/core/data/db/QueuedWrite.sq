@@ -14,3 +14,7 @@ CREATE INDEX idx_queued_write_entity ON queued_write (entity_id);
 
 insertRow:
 INSERT INTO queued_write VALUES ?;
+
+-- Waiting and refused.
+unsettled:
+SELECT COUNT(*) FROM queued_write WHERE state <> 'LANDED';
