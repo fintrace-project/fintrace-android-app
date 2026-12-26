@@ -28,6 +28,7 @@ class FakeActivity : MainActivity() {
             single { world.statistics }
             single { world.clock }
             single { world.creation }
+            single { world.imports }
         },
     )
 
