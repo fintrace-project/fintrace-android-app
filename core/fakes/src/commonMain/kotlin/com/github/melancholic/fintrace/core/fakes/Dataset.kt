@@ -97,6 +97,15 @@ internal fun datasetOf(scenario: Scenario): Dataset {
             sync = SyncState(stopped = Stopped.Failed, lastPassAt = anHourAgo),
         )
 
+        Scenario.MISSING_RATE -> Dataset(
+            listOf(
+                Household()
+                    .apply { book.balance(book.account("Trip fund", "GEL", "icon.finance.wallet"), units(300), daysAgo(62)) }
+                    .book.build(),
+                emptyBook(space = 2),
+            ),
+        )
+
         Scenario.CLOCK_AHEAD -> Dataset(
             listOf(
                 Household().apply { book.balance(savings, units(1_500), daysAgo(0), pending = true) }.book.build(),

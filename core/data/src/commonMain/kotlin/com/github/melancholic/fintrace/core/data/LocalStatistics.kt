@@ -28,10 +28,17 @@ internal fun LocalDatabase.keepTotals(
 // Throws for a body this version cannot read.
 internal fun readTotals(body: String): Totals {
     val totals = CoreJson.decodeFromString<BalancesByCurrenciesResponse>(body).totals
+    val byCurrency = totals.byCurrency.map { Money(Amount(it.total.toTenThousandths()), it.currency) }
+    // One that covers nothing would read as a total of zero.
+    val converted = totals.converted?.takeIf { it.coveredCurrencies.isNotEmpty() }
+    val left = converted?.let { sum ->
+        byCurrency.filter { it.amount != Amount(0) && it.currency !in sum.coveredCurrencies }.map { it.currency }
+    }
     return Totals(
-        byCurrency = totals.byCurrency.map { Money(Amount(it.total.toTenThousandths()), it.currency) },
-        converted = totals.converted?.let { Money(Amount(it.total.toTenThousandths()), it.currency) },
-        ratesAsOf = totals.converted?.ratesAsOf,
+        byCurrency = byCurrency,
+        converted = converted?.let { Money(Amount(it.total.toTenThousandths()), it.currency) },
+        ratesAsOf = converted?.ratesAsOf,
+        withoutRate = left.orEmpty(),
     )
 }
 
