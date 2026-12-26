@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -109,6 +110,8 @@ internal class LocalSync(
                 )
             }
         } finally {
+            // Whoever cancelled it, the pass is still wanted.
+            if (!currentCoroutineContext().isActive) request()
             passes.update { it + 1 }
             current.update { it.copy(activity = SyncState.Activity.IDLE) }
         }
