@@ -1,3 +1,32 @@
 plugins {
     id("fintrace.kmp.library")
+    alias(libs.plugins.sqldelight)
+}
+
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":core:api"))
+            implementation(project(":core:domain"))
+            implementation(libs.koin.core)
+            implementation(libs.sqldelight.coroutines)
+        }
+        androidMain.dependencies {
+            implementation(libs.sqldelight.android.driver)
+        }
+        iosMain.dependencies {
+            implementation(libs.sqldelight.native.driver)
+        }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.sqldelight.jvm.driver)
+        }
+    }
+}
+
+sqldelight {
+    databases {
+        create("LocalDatabase") {
+            packageName = "com.github.melancholic.fintrace.core.data.db"
+        }
+    }
 }

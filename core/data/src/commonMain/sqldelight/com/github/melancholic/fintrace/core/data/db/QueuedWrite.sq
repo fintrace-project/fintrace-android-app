@@ -1,0 +1,16 @@
+-- Every write made on the phone and not yet known to be in a pull.
+CREATE TABLE queued_write (
+  seq          INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- the order made; never reused
+  workspace_id TEXT    NOT NULL,
+  type         TEXT    NOT NULL,                  -- 'operation.create'
+  entity_id    TEXT    NOT NULL,                  -- what it creates or changes
+  format       INTEGER NOT NULL,                  -- version of the payload's shape
+  payload      TEXT    NOT NULL,                  -- the Write as JSON
+  made_at      INTEGER NOT NULL,
+  state        TEXT    NOT NULL CHECK (state IN ('WAITING', 'ATTEMPTED', 'LANDED', 'REFUSED')),
+  refusal      TEXT                               -- Core's Problem as JSON, for REFUSED alone
+);
+CREATE INDEX idx_queued_write_entity ON queued_write (entity_id);
+
+insertRow:
+INSERT INTO queued_write VALUES ?;

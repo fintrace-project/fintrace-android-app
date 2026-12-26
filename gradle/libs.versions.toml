@@ -16,6 +16,7 @@ serialization = "1.13.0"
 datetime = "0.9.1"
 coroutines = "1.11.0"
 openapiGenerator = "7.14.0"
+sqldelight = "2.4.1"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
@@ -35,6 +36,10 @@ ktor-client-logging = { module = "io.ktor:ktor-client-logging", version.ref = "k
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigation" }
+sqldelight-android-driver = { module = "app.cash.sqldelight:android-driver", version.ref = "sqldelight" }
+sqldelight-coroutines = { module = "app.cash.sqldelight:coroutines-extensions", version.ref = "sqldelight" }
+sqldelight-jvm-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
+sqldelight-native-driver = { module = "app.cash.sqldelight:native-driver", version.ref = "sqldelight" }
 
 # Plugin artifacts the build-logic convention plugins compile against
 gradle-android = { module = "com.android.tools.build:gradle", version.ref = "agp" }
@@ -47,3 +52,4 @@ gradle-spotless = { module = "com.diffplug.spotless:spotless-plugin-gradle", ver
 
 [plugins]
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization" }
+sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }

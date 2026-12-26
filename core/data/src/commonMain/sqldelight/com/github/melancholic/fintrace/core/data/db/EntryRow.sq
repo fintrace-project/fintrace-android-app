@@ -1,0 +1,63 @@
+-- An operation is one row; a transfer is two, both under its transferId, told apart by side.
+CREATE TABLE entry_row (
+  layer          INTEGER NOT NULL CHECK (layer IN (0, 1)),
+  id             TEXT    NOT NULL,
+  side           TEXT    NOT NULL CHECK (side IN ('NONE', 'SOURCE', 'TARGET')),
+  workspace_id   TEXT    NOT NULL,
+  account_id     TEXT    NOT NULL,
+  kind           TEXT    NOT NULL,
+  category_id    TEXT,
+  amount         INTEGER NOT NULL,                -- signed ten-thousandths
+  occurred_at    INTEGER NOT NULL,
+  offset_seconds INTEGER NOT NULL,
+  local_day      TEXT    NOT NULL,
+  comment        TEXT,
+  rate           TEXT,                            -- a transfer's, Core's digits; null while pending
+  pending        INTEGER NOT NULL DEFAULT 0,
+  removed        INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (id, layer, side),
+  CHECK ((side = 'NONE') = (category_id IS NOT NULL) OR removed = 1)
+);
+CREATE INDEX idx_entry_row_account ON entry_row (account_id, occurred_at, id);
+CREATE INDEX idx_entry_row_workspace ON entry_row (workspace_id, occurred_at, id);
+
+CREATE VIEW entry AS
+SELECT r.* FROM entry_row r
+WHERE r.removed = 0
+  AND (r.layer = 1 OR NOT EXISTS (SELECT 1 FROM entry_row l WHERE l.id = r.id AND l.layer = 1));
+
+insertRow:
+INSERT INTO entry_row VALUES ?;
+
+workspaceFeed:
+SELECT e.id, e.side, e.kind, e.amount, e.occurred_at, e.offset_seconds, e.local_day, e.comment, e.rate, e.pending,
+       a.id AS account_id, a.name AS account_name, a.currency, a.icon AS account_icon,
+       c.id AS category_id, c.name AS category_name, c.icon AS category_icon,
+       o.amount AS other_amount, b.id AS other_id, b.name AS other_name, b.currency AS other_currency,
+       b.icon AS other_icon
+FROM entry e
+JOIN account a ON a.id = e.account_id
+LEFT JOIN category c ON c.id = e.category_id
+LEFT JOIN entry o ON o.id = e.id AND o.side = 'TARGET' AND e.side = 'SOURCE'
+LEFT JOIN account b ON b.id = o.account_id
+WHERE e.workspace_id = :workspace AND e.side <> 'TARGET'
+ORDER BY e.occurred_at DESC, e.id DESC
+LIMIT :limit;
+
+accountFeed:
+SELECT e.id, 0 AS rank, e.side, e.kind, e.amount, e.occurred_at, e.offset_seconds, e.local_day, e.comment,
+       e.rate, e.pending, c.id AS category_id, c.name AS category_name, c.icon AS category_icon,
+       o.amount AS other_amount, b.id AS other_id, b.name AS other_name, b.currency AS other_currency,
+       b.icon AS other_icon, NULL AS difference
+FROM entry e
+LEFT JOIN category c ON c.id = e.category_id
+LEFT JOIN entry o ON o.id = e.id AND o.side <> e.side
+LEFT JOIN account b ON b.id = o.account_id
+WHERE e.account_id = :account
+UNION ALL
+SELECT n.id, 1, 'NONE', 'BALANCE', n.value, n.occurred_at, n.offset_seconds, n.local_day, NULL,
+       NULL, n.pending, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, n.difference
+FROM anchor n
+WHERE n.account_id = :account
+ORDER BY 6 DESC, 2 DESC, 1 DESC
+LIMIT :limit;

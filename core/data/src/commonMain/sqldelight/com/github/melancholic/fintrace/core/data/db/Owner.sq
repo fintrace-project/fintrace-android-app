@@ -1,0 +1,6 @@
+-- One row: whose data this file holds.
+CREATE TABLE owner (
+  only_row          INTEGER NOT NULL PRIMARY KEY CHECK (only_row = 1),
+  user_id           TEXT    NOT NULL,             -- Core's id for the user, from GET /users/current
+  open_workspace_id TEXT
+);
