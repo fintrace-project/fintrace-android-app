@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="entry_expense">Expense</string>
+    <string name="entry_income">Income</string>
+    <string name="entry_transfer">Transfer</string>
+    <string name="entry_amount">Amount</string>
+    <string name="entry_leaves">Leaves %1$s</string>
+    <string name="entry_arrives">Arrives on %1$s</string>
+    <string name="entry_account">Account</string>
+    <string name="entry_from">From</string>
+    <string name="entry_to">To</string>
+    <string name="entry_swap">Swap the accounts</string>
+    <string name="entry_now">Now</string>
+    <string name="entry_time_on_add">When you press Add</string>
+    <string name="entry_time_on_save">When you press Save</string>
+    <string name="entry_date_hint">A later day makes it planned: it counts from that day.</string>
+    <string name="entry_planned_for">Planned for %1$s</string>
+    <string name="entry_planned_balance">Not in the balance until that day.</string>
+    <string name="entry_planned_balances">Neither balance changes until that day.</string>
+    <string name="entry_category">Category</string>
+    <string name="entry_all">All</string>
+    <string name="entry_search">Search</string>
+    <string name="entry_in">In %1$s</string>
+    <string name="entry_choose">Choose %1$s</string>
+    <string name="entry_comment">Comment</string>
+    <string name="entry_closes_import">The first thing you add closes import for good.</string>
+    <string name="entry_add_expense">Add expense</string>
+    <string name="entry_add_income">Add income</string>
+    <string name="entry_add_transfer">Add transfer</string>
+    <string name="entry_add_planned_expense">Add planned expense</string>
+    <string name="entry_add_planned_income">Add planned income</string>
+    <string name="entry_add_planned_transfer">Add planned transfer</string>
+    <string name="entry_save">Save</string>
+    <string name="entry_not_saved">That could not be saved. Try again.</string>
+    <string name="entry_repeat">Repeat</string>
+    <string name="entry_delete">Delete</string>
+    <string name="entry_cancel_operation">Delete this operation?</string>
+    <string name="entry_cancel_transfer">Delete this transfer?</string>
+    <string name="entry_delete_operation_text">It leaves the balance of its account.</string>
+    <string name="entry_delete_transfer_text">Both sides are deleted and leave their balances.</string>
+    <string name="entry_loading">Loading</string>
+    <string name="entry_gone">This entry is not here any more.</string>
+    <string name="entry_read_only_workspace">This workspace is read only.</string>
+    <string name="entry_read_only_account">%1$s is archived, so its entries are read only.</string>
+    <string name="entry_no_account">Add an account first.</string>
+</resources>
