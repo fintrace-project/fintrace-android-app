@@ -34,3 +34,10 @@ DELETE FROM queued_write WHERE workspace_id = ? AND state = 'LANDED';
 
 deleteOfWorkspace:
 DELETE FROM queued_write WHERE workspace_id = ?;
+
+-- Made on the phone and not in Core yet.
+waiting:
+SELECT COUNT(*) FROM queued_write WHERE state IN ('WAITING', 'ATTEMPTED');
+
+refused:
+SELECT COUNT(*) FROM queued_write WHERE state = 'REFUSED';
