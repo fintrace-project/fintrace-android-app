@@ -1,0 +1,27 @@
+package com.github.melancholic.fintrace.core.fakes
+
+enum class Scenario {
+    // Three accounts, two months of entries, one planned, one recorded balance with a difference.
+    ORDINARY,
+
+    // A NEW workspace: the four system categories, no account.
+    EMPTY,
+
+    // Signed in, the workspace known, nothing of it on the phone yet.
+    FIRST_PULL,
+
+    // ORDINARY offline, with an operation, a transfer, an account and a balance waiting.
+    PENDING,
+
+    // An account refused and two expenses waiting for it; an archived category; a balance order.
+    REFUSED,
+
+    // 60-character names, a 255-character comment, 12-digit amounts, 40 categories in one branch.
+    LONG_TEXT,
+
+    // A read-only workspace, an archived account and category.
+    ARCHIVED,
+    SIGNED_OUT,
+    SIGN_IN_EXPIRED,
+    CLOCK_AHEAD,
+}

@@ -1,0 +1,211 @@
+package com.github.melancholic.fintrace.core.fakes
+
+import com.github.melancholic.fintrace.core.domain.AccountId
+import com.github.melancholic.fintrace.core.domain.AccountRef
+import com.github.melancholic.fintrace.core.domain.Amount
+import com.github.melancholic.fintrace.core.domain.AnchorId
+import com.github.melancholic.fintrace.core.domain.CategoryRef
+import com.github.melancholic.fintrace.core.domain.InitialBalance
+import com.github.melancholic.fintrace.core.domain.Kind
+import com.github.melancholic.fintrace.core.domain.OperationContent
+import com.github.melancholic.fintrace.core.domain.OperationId
+import com.github.melancholic.fintrace.core.domain.Refusal
+import com.github.melancholic.fintrace.core.domain.RefusedWrite
+import com.github.melancholic.fintrace.core.domain.SessionState
+import com.github.melancholic.fintrace.core.domain.Stopped
+import com.github.melancholic.fintrace.core.domain.SyncState
+import com.github.melancholic.fintrace.core.domain.Transfer
+import com.github.melancholic.fintrace.core.domain.User
+import com.github.melancholic.fintrace.core.domain.WorkspaceStatus
+import com.github.melancholic.fintrace.core.domain.Write
+import com.github.melancholic.fintrace.core.domain.WriteId
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+
+internal val USER = User(id = fakeId(space = 9, number = 1), username = "user", name = "Test User", email = "user@example.com")
+
+internal class Dataset(
+    val books: List<Book>,
+    val session: SessionState = SessionState.SignedIn(USER, expired = false),
+    val sync: SyncState = SyncState(lastPassAt = NOW.instant),
+    val refused: List<RefusedWrite> = emptyList(),
+)
+
+internal fun datasetOf(scenario: Scenario): Dataset {
+    val anHourAgo = NOW.instant - 1.hours
+    return when (scenario) {
+        Scenario.ORDINARY -> Dataset(listOf(Household().book.build(), emptyBook(space = 2)))
+
+        Scenario.EMPTY -> Dataset(listOf(emptyBook(space = 1)))
+
+        Scenario.FIRST_PULL -> Dataset(
+            listOf(BookBuilder(1, "Personal", pulledAt = null).build()),
+            sync = SyncState(SyncState.Activity.PULLING),
+        )
+
+        Scenario.PENDING -> Dataset(
+            listOf(Household().apply { addPending() }.book.build(), emptyBook(space = 2)),
+            sync = SyncState(waiting = 4, stopped = Stopped.Offline, lastPassAt = anHourAgo),
+        )
+
+        Scenario.REFUSED -> refusedDataset()
+
+        Scenario.LONG_TEXT -> Dataset(listOf(longBook()))
+
+        Scenario.ARCHIVED -> Dataset(listOf(archivedBook()))
+
+        Scenario.SIGNED_OUT -> Dataset(
+            listOf(BookBuilder(1, "Personal", pulledAt = null).build()),
+            session = SessionState.SignedOut,
+            sync = SyncState(),
+        )
+
+        Scenario.SIGN_IN_EXPIRED -> Dataset(
+            listOf(Household().book.build(), emptyBook(space = 2)),
+            session = SessionState.SignedIn(USER, expired = true),
+            sync = SyncState(stopped = Stopped.SignInNeeded, lastPassAt = anHourAgo),
+        )
+
+        Scenario.CLOCK_AHEAD -> Dataset(
+            listOf(
+                Household().apply { book.balance(savings, units(1_500), daysAgo(0), pending = true) }.book.build(),
+                emptyBook(space = 2),
+            ),
+            sync = SyncState(waiting = 1, stopped = Stopped.ClockAhead(12.minutes), lastPassAt = anHourAgo),
+        )
+    }
+}
+
+private fun emptyBook(space: Int) = BookBuilder(
+    space,
+    if (space == 1) "Personal" else "Holiday",
+    WorkspaceStatus.NEW,
+    firstWriteClosesImport = true,
+).systemCategories().build()
+
+private fun leg(account: AccountRef, amount: Long) = Transfer.Leg(account, units(amount))
+
+private class Household(
+    status: WorkspaceStatus = WorkspaceStatus.ACTIVE
+) {
+    val book = BookBuilder(1, "Personal", status).systemCategories()
+    val card = book.account("Card", "EUR", "icon.finance.card")
+    val cash = book.account("Cash", "EUR", "icon.finance.cash")
+    val savings = book.account("Savings", "USD", "icon.finance.savings")
+    val groceries: CategoryRef
+
+    init {
+        val food = book.category("Food", Kind.EXPENSE, icon = null, book.expense)
+        groceries = book.category("Groceries", Kind.EXPENSE, "icon.food.groceries", food)
+        val restaurants = book.category("Restaurants", Kind.EXPENSE, "icon.food.restaurant", food)
+        val transport = book.category("Transport", Kind.EXPENSE, "icon.transport.public-transport", book.expense)
+        val salary = book.category("Salary", Kind.INCOME, "icon.work.salary", book.income)
+
+        book.balance(card, units(500), daysAgo(62))
+        book.balance(cash, units(100), daysAgo(62))
+        book.balance(savings, units(1_000), daysAgo(62))
+        listOf(33, 2).forEach { book.entry(Kind.INCOME, card, salary, units(2_000), daysAgo(it)) }
+        (1..60 step 4).forEach { book.entry(Kind.EXPENSE, card, groceries, units(40), daysAgo(it, hour = 18)) }
+        (3..60 step 7).forEach { book.entry(Kind.EXPENSE, cash, transport, units(10), daysAgo(it, hour = 8)) }
+        (6..60 step 14).forEach { book.entry(Kind.EXPENSE, card, restaurants, units(30), daysAgo(it, hour = 20), "With friends") }
+        listOf(50, 20).forEach { book.transfer(leg(card, 100), leg(cash, 100), daysAgo(it, hour = 12), "1") }
+        book.transfer(leg(card, 200), leg(savings, 220), daysAgo(30, hour = 12), "1.1")
+        book.balance(cash, units(200), daysAgo(5, hour = 21))
+        book.entry(Kind.EXPENSE, card, transport, units(60), daysAgo(-7), "Monthly pass")
+    }
+
+    fun addPending() {
+        book.entry(Kind.EXPENSE, card, groceries, units(20), daysAgo(0), pending = true)
+        book.transfer(leg(card, 50), leg(cash, 50), daysAgo(0), rate = null, pending = true)
+        val travel = book.account("Travel card", "EUR", icon = null, pending = true)
+        book.balance(travel, units(100), daysAgo(0), pending = true)
+        book.balance(savings, units(1_250), daysAgo(0), pending = true)
+    }
+}
+
+private fun refusedDataset(): Dataset {
+    val household = Household()
+    val book = household.book
+    val closed = book.category("Subscriptions", Kind.EXPENSE, icon = null, book.expense, archived = true)
+    val home = book.build()
+    val travel = AccountId(fakeId(space = 3, number = 1))
+
+    fun expense(
+        number: Int,
+        account: AccountId,
+        category: CategoryRef,
+        amount: Long
+    ) = Write.CreateOperation(
+        OperationId(fakeId(space = 3, number)),
+        OperationContent(account, category.id, Kind.EXPENSE, units(amount), daysAgo(0), comment = null),
+    )
+
+    fun refused(
+        seq: Long,
+        write: Write,
+        code: String,
+        field: String? = null,
+        waitsFor: Long? = null,
+        waiting: Int = 0,
+    ) = RefusedWrite(
+        WriteId(seq),
+        home.workspace,
+        write,
+        madeAt = NOW.instant - 1.hours,
+        Refusal(code, setOfNotNull(field), traceId = "trace-$seq"),
+        waitsFor?.let(::WriteId),
+        waiting,
+    )
+
+    val account = Write.CreateAccount(travel, "Travel card", "EUR", icon = null, InitialBalance(units(100), daysAgo(0)))
+    val balance = Write.RecordBalance(
+        AnchorId(fakeId(space = 3, number = 5)),
+        household.cash.id,
+        units(180),
+        daysAgo(6),
+    )
+    return Dataset(
+        listOf(home, emptyBook(space = 2)),
+        sync = SyncState(refused = 5, lastPassAt = NOW.instant),
+        refused = listOf(
+            refused(1, account, "VALIDATION_FAILED", field = "name", waiting = 2),
+            refused(2, expense(2, travel, household.groceries, 20), "NOT_FOUND", waitsFor = 1),
+            refused(3, expense(3, travel, household.groceries, 30), "NOT_FOUND", waitsFor = 1),
+            refused(4, expense(4, household.card.id, closed, 10), "CATEGORY_ARCHIVED"),
+            refused(5, balance, "ANCHOR_ORDER"),
+        ),
+    )
+}
+
+private const val NAME_LENGTH = 60
+private const val COMMENT_LENGTH = 255
+private const val LARGEST = 9_999_999_999_999_900 // 999,999,999,999.99
+
+private fun long(start: String, length: Int = NAME_LENGTH) = "$start ".repeat(length).take(length).replace(Regex(" $"), ".")
+
+private fun longBook(): Book {
+    val book = BookBuilder(1, long("Personal workspace")).systemCategories()
+    val card = book.account(long("Card for everyday spending"), "EUR", "icon.finance.card")
+    val cash = book.account(long("Cash"), "EUR", "icon.finance.cash")
+    val savings = book.account("Savings".repeat(9).take(NAME_LENGTH), "USD", icon = null)
+    val categories = (1..40).map { book.category(long("Groceries $it"), Kind.EXPENSE, "icon.food.groceries", book.expense) }
+    val income = book.category(long("Salary"), Kind.INCOME, "icon.work.salary", book.income)
+    val largest = Amount(LARGEST)
+
+    book.balance(card, Amount(-LARGEST), daysAgo(40))
+    book.balance(cash, units(0), daysAgo(40))
+    book.balance(savings, largest, daysAgo(40))
+    book.entry(Kind.INCOME, cash, income, largest, daysAgo(3), long("Comment", COMMENT_LENGTH))
+    book.entry(Kind.EXPENSE, savings, categories.first(), Amount(LARGEST - 10_000), daysAgo(2), long("Comment", COMMENT_LENGTH))
+    book.transfer(Transfer.Leg(savings, units(1)), Transfer.Leg(cash, units(1)), daysAgo(1), "1")
+    return book.build()
+}
+
+private fun archivedBook(): Book {
+    val household = Household(WorkspaceStatus.ARCHIVED)
+    val book = household.book
+    val old = book.account("Old card", "EUR", "icon.finance.card", archived = true)
+    book.balance(old, units(0), daysAgo(62))
+    book.category("Subscriptions", Kind.EXPENSE, icon = null, book.expense, archived = true)
+    return book.build()
+}
