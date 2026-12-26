@@ -18,7 +18,7 @@ dependencyResolutionManagement {
 }
 
 include(":androidApp", ":composeApp")
-include(":core:api", ":core:data", ":core:auth", ":core:ui")
+include(":core:api", ":core:data", ":core:auth", ":core:ui", ":core:domain")
 include(
     ":feature:overview",
     ":feature:accounts",
