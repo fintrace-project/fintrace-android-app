@@ -1,0 +1,8 @@
+-- Core's last answers for what the phone never computes, as they came.
+CREATE TABLE cached_answer (
+  workspace_id TEXT    NOT NULL,
+  request      TEXT    NOT NULL,                  -- path and parameters, 'balances/currencies?asOf=…'
+  body         TEXT    NOT NULL,
+  fetched_at   INTEGER NOT NULL,
+  PRIMARY KEY (workspace_id, request)
+);

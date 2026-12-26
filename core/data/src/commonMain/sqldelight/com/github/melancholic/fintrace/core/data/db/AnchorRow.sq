@@ -1,0 +1,24 @@
+CREATE TABLE anchor_row (
+  layer          INTEGER NOT NULL CHECK (layer IN (0, 1)),
+  id             TEXT    NOT NULL,
+  workspace_id   TEXT    NOT NULL,
+  account_id     TEXT    NOT NULL,
+  value          INTEGER NOT NULL,
+  difference     INTEGER,                         -- Core's; null for an opening balance and a pending one
+  occurred_at    INTEGER NOT NULL,                -- microseconds since 1970, the instant
+  offset_seconds INTEGER NOT NULL,
+  local_day      TEXT    NOT NULL,                -- '2027-02-03', the date part at its own offset
+  pending        INTEGER NOT NULL DEFAULT 0,
+  removed        INTEGER NOT NULL DEFAULT 0,      -- layer 1 only: hides the row of layer 0
+  PRIMARY KEY (id, layer)
+);
+CREATE INDEX idx_anchor_row_account ON anchor_row (account_id, occurred_at, id);
+CREATE INDEX idx_anchor_row_workspace ON anchor_row (workspace_id, layer);
+
+CREATE VIEW anchor AS
+SELECT r.* FROM anchor_row r
+WHERE r.removed = 0
+  AND (r.layer = 1 OR NOT EXISTS (SELECT 1 FROM anchor_row l WHERE l.id = r.id AND l.layer = 1));
+
+insertRow:
+INSERT INTO anchor_row VALUES ?;

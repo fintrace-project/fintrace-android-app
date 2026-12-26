@@ -1,0 +1,43 @@
+CREATE TABLE account_row (
+  layer        INTEGER NOT NULL CHECK (layer IN (0, 1)),
+  id           TEXT    NOT NULL,
+  workspace_id TEXT    NOT NULL,
+  name         TEXT    NOT NULL,
+  currency     TEXT    NOT NULL,
+  icon         TEXT,
+  archived     INTEGER NOT NULL,
+  balance      INTEGER,                           -- Core's figure; null for an account Core has not seen
+  touched_at   INTEGER,                           -- orders the pickers by recent use
+  pending      INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (id, layer)
+);
+CREATE INDEX idx_account_row_workspace ON account_row (workspace_id, layer);
+
+CREATE VIEW account AS
+SELECT r.* FROM account_row r
+WHERE r.layer = 1 OR NOT EXISTS (SELECT 1 FROM account_row l WHERE l.id = r.id AND l.layer = 1);
+
+insertRow:
+INSERT INTO account_row VALUES ?;
+
+accounts:
+SELECT a.id, a.name, a.currency, a.icon, a.archived, a.touched_at, a.pending,
+       a.balance AS core_balance,
+       w.balances_day,
+       EXISTS (SELECT 1 FROM balance_effect f WHERE f.account_id = a.id) AS moved,
+       (SELECT COUNT(*) FROM balance_effect f JOIN queued_write q ON q.seq = f.write_seq
+        WHERE f.account_id = a.id AND q.state <> 'LANDED') AS waiting,
+       COALESCE((SELECT n.value FROM anchor n
+                 WHERE n.account_id = a.id AND n.local_day <= :today
+                 ORDER BY n.occurred_at DESC, n.id DESC LIMIT 1), 0)
+     + COALESCE((SELECT SUM(e.amount) FROM entry e
+                 WHERE e.account_id = a.id
+                   AND e.local_day <= :today
+                   AND e.occurred_at > COALESCE((SELECT n.occurred_at FROM anchor n
+                                                 WHERE n.account_id = a.id AND n.local_day <= :today
+                                                 ORDER BY n.occurred_at DESC, n.id DESC LIMIT 1),
+                                                -9223372036854775808)), 0) AS estimate
+FROM account a
+JOIN workspace w ON w.id = a.workspace_id
+WHERE a.workspace_id = :workspace
+ORDER BY a.name, a.id;

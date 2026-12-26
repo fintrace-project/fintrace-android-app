@@ -1,0 +1,10 @@
+-- Which accounts' balances a write moves: before and after it. Rebuilt with layer 1.
+CREATE TABLE balance_effect (
+  write_seq  INTEGER NOT NULL,
+  account_id TEXT    NOT NULL,
+  PRIMARY KEY (write_seq, account_id)
+);
+CREATE INDEX idx_balance_effect_account ON balance_effect (account_id);
+
+insertRow:
+INSERT INTO balance_effect VALUES ?;
