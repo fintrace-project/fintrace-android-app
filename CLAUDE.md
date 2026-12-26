@@ -50,3 +50,6 @@ adb shell am start -n com.github.melancholic.fintrace/.MainActivity
 
 A local build formats the Kotlin it compiles; CI only checks. From the emulator the local stack is
 `http://10.0.2.2:8100`; only a debug build may use cleartext, and only to that address.
+
+CI compiles the iOS code on Linux. The framework is linked on a Mac by the `iOS framework` workflow, started by
+hand: after a version change, and before anything iOS is built on it.

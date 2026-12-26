@@ -1,0 +1,33 @@
+# By hand only: the link takes about 12 minutes, and GitHub is often short of Macs. CI compiles the iOS code.
+name: iOS framework
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  link:
+    name: Link
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Link
+        run: ./gradlew --no-daemon :composeApp:linkDebugFrameworkIosSimulatorArm64
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ios-reports
+          path: '**/build/reports'
+          retention-days: 7

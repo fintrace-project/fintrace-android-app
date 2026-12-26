@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  android:
-    name: Android
+  build:
+    name: Android, and iOS compiled
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -31,37 +31,15 @@ jobs:
       - name: Build
         run: ./gradlew --no-daemon clean :androidApp:assembleDebug testAndroidHostTest spotlessCheck :androidApp:lintDebug
 
+      - name: Compile for iOS
+        run: ./gradlew --no-daemon :composeApp:compileKotlinIosArm64
+
       - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: android-reports
+          name: reports
           path: |
             **/build/reports
             **/build/test-results
-          retention-days: 7
-
-  # Linking an iOS framework needs macOS.
-  ios:
-    name: iOS framework
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@v5
-
-      - name: Link
-        run: ./gradlew --no-daemon :composeApp:linkDebugFrameworkIosSimulatorArm64
-
-      - name: Upload reports
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: ios-reports
-          path: '**/build/reports'
           retention-days: 7
