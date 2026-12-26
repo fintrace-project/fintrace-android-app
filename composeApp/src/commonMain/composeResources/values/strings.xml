@@ -6,6 +6,7 @@
     <string name="tab_statistics">Statistics</string>
     <string name="bar_add">Add an operation</string>
     <string name="bar_menu">Menu</string>
+    <string name="strip_archived">Archived, read only</string>
     <string name="page_welcome">fintrace</string>
     <string name="page_connection">Connection</string>
     <string name="page_workspaces">Workspaces</string>
