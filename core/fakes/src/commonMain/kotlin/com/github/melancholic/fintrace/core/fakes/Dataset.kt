@@ -26,12 +26,15 @@ internal val USER = User(id = fakeId(space = 9, number = 1), username = "user", 
 
 internal enum class CreationEnd { DONE, REFUSED, PARTIAL, NO_ANSWER }
 
+internal enum class ImportEnd { DONE, REFUSED, OFFLINE, SIGN_IN_NEEDED, TOO_LARGE, UNKNOWN }
+
 internal class Dataset(
     val books: List<Book>,
     val session: SessionState = SessionState.SignedIn(USER, expired = false),
     val sync: SyncState = SyncState(lastPassAt = NOW.instant),
     val refused: List<RefusedWrite> = emptyList(),
     val creationEnd: CreationEnd = CreationEnd.DONE,
+    val importEnd: ImportEnd = ImportEnd.DONE,
 )
 
 internal fun datasetOf(scenario: Scenario): Dataset {
@@ -44,6 +47,14 @@ internal fun datasetOf(scenario: Scenario): Dataset {
         Scenario.CREATION_PARTIAL -> Dataset(ordinaryBooks(), creationEnd = CreationEnd.PARTIAL)
 
         Scenario.CREATION_NO_ANSWER -> Dataset(ordinaryBooks(), creationEnd = CreationEnd.NO_ANSWER)
+
+        Scenario.IMPORT_REFUSED -> Dataset(ordinaryBooks(), importEnd = ImportEnd.REFUSED)
+
+        Scenario.IMPORT_OFFLINE -> Dataset(ordinaryBooks(), importEnd = ImportEnd.OFFLINE)
+
+        Scenario.IMPORT_TOO_LARGE -> Dataset(ordinaryBooks(), importEnd = ImportEnd.TOO_LARGE)
+
+        Scenario.IMPORT_UNKNOWN -> Dataset(ordinaryBooks(), importEnd = ImportEnd.UNKNOWN)
 
         Scenario.EMPTY -> Dataset(listOf(emptyBook(space = 1)))
 
@@ -73,6 +84,7 @@ internal fun datasetOf(scenario: Scenario): Dataset {
             listOf(Household().book.build(), emptyBook(space = 2)),
             session = SessionState.SignedIn(USER, expired = true),
             sync = SyncState(stopped = Stopped.SignInNeeded, lastPassAt = anHourAgo),
+            importEnd = ImportEnd.SIGN_IN_NEEDED,
         )
 
         Scenario.CLOCK_AHEAD -> Dataset(

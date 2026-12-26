@@ -9,6 +9,9 @@ import com.github.melancholic.fintrace.core.domain.ConnectionSettings
 import com.github.melancholic.fintrace.core.domain.FeedItem
 import com.github.melancholic.fintrace.core.domain.FeedPage
 import com.github.melancholic.fintrace.core.domain.Fetched
+import com.github.melancholic.fintrace.core.domain.Import
+import com.github.melancholic.fintrace.core.domain.ImportFile
+import com.github.melancholic.fintrace.core.domain.ImportTarget
 import com.github.melancholic.fintrace.core.domain.Ledger
 import com.github.melancholic.fintrace.core.domain.LocalData
 import com.github.melancholic.fintrace.core.domain.Money
@@ -54,6 +57,7 @@ class FakeWorld(
     // What a test asserts on.
     val submitted = MutableStateFlow<List<Write>>(emptyList())
     val drafts = MutableStateFlow<List<WorkspaceDraft>>(emptyList())
+    val startedImports = MutableStateFlow<List<Pair<ImportTarget, ImportFile>>>(emptyList())
     private var added = 0
 
     val ledger: Ledger = object : Ledger {
@@ -165,6 +169,8 @@ class FakeWorld(
     }
 
     val creation: WorkspaceCreation = FakeCreation(data.creationEnd, drafts, ::addWorkspace, ::activate)
+
+    val imports: Import = FakeImport(data.importEnd, startedImports, ::addWorkspace, ::activate)
 
     // Stands still at 2027-02-03 10:00, +02:00.
     val clock: PhoneClock = object : PhoneClock {

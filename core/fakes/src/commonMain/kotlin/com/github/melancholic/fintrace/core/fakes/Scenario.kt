@@ -29,4 +29,10 @@ enum class Scenario {
     CREATION_REFUSED,
     CREATION_PARTIAL,
     CREATION_NO_ANSWER,
+
+    // ORDINARY, where an import does not end well. SIGN_IN_EXPIRED ends it for want of a sign-in.
+    IMPORT_REFUSED,
+    IMPORT_OFFLINE,
+    IMPORT_TOO_LARGE,
+    IMPORT_UNKNOWN,
 }
