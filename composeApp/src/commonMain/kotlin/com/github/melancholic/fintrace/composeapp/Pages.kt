@@ -9,13 +9,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
+import androidx.navigation.toRoute
 import com.github.melancholic.fintrace.composeapp.resources.Res
-import com.github.melancholic.fintrace.composeapp.resources.page_account
 import com.github.melancholic.fintrace.composeapp.resources.page_account_form
 import com.github.melancholic.fintrace.composeapp.resources.page_balance_form
 import com.github.melancholic.fintrace.composeapp.resources.page_categories
@@ -34,7 +35,13 @@ import com.github.melancholic.fintrace.composeapp.resources.tab_operations
 import com.github.melancholic.fintrace.composeapp.resources.tab_overview
 import com.github.melancholic.fintrace.composeapp.resources.tab_statistics
 import com.github.melancholic.fintrace.core.domain.AccountId
+import com.github.melancholic.fintrace.core.domain.FeedItem
+import com.github.melancholic.fintrace.core.domain.Operation
+import com.github.melancholic.fintrace.core.domain.RecordedBalance
+import com.github.melancholic.fintrace.core.domain.Transfer
 import com.github.melancholic.fintrace.core.ui.PageScaffold
+import com.github.melancholic.fintrace.feature.accounts.AccountActions
+import com.github.melancholic.fintrace.feature.accounts.AccountScreen
 import com.github.melancholic.fintrace.feature.accounts.AccountsScreen
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -64,17 +71,17 @@ internal fun Pages(
 
         navigation<OverviewTab>(startDestination = OverviewRoute) {
             composable<OverviewRoute> { Placeholder(Res.string.tab_overview) }
-            account(back)
+            account(navigation, back)
         }
         navigation<AccountsTab>(startDestination = AccountsRoute) {
             composable<AccountsRoute> {
                 AccountsScreen(openAccount, onAdd = { navigation.navigate(AccountFormRoute()) })
             }
-            account(back)
+            account(navigation, back)
         }
         navigation<OperationsTab>(startDestination = OperationsRoute) {
             composable<OperationsRoute> { Placeholder(Res.string.tab_operations) }
-            account(back)
+            account(navigation, back)
         }
         navigation<StatisticsTab>(startDestination = StatisticsRoute) {
             composable<StatisticsRoute> { Placeholder(Res.string.tab_statistics) }
@@ -91,8 +98,27 @@ internal fun Pages(
 }
 
 // An account opens over the tab it was tapped in.
-private fun NavGraphBuilder.account(back: () -> Unit) {
-    composable<AccountRoute> { Placeholder(Res.string.page_account, back) }
+private fun NavGraphBuilder.account(navigation: NavController, back: () -> Unit) {
+    composable<AccountRoute> { entry ->
+        val account = entry.toRoute<AccountRoute>().accountId
+        AccountScreen(
+            AccountId(account),
+            AccountActions(
+                back = back,
+                edit = { navigation.navigate(AccountFormRoute(FormMode.EDIT, account)) },
+                recordBalance = { navigation.navigate(BalanceFormRoute(account)) },
+                entry = { navigation.navigate(editing(it, account)) },
+                // Booked as any operation: the route carries no amount.
+                book = { navigation.navigate(EntryFormRoute(accountId = account)) },
+            ),
+        )
+    }
+}
+
+private fun editing(item: FeedItem, account: String? = null): EntryFormRoute = when (item) {
+    is Operation -> EntryFormRoute(mode = FormMode.EDIT, id = item.id.value, accountId = account)
+    is Transfer -> EntryFormRoute(transfer = true, mode = FormMode.EDIT, id = item.id.value, accountId = account)
+    is RecordedBalance -> error("A recorded balance is not edited")
 }
 
 @Composable
