@@ -4,3 +4,12 @@ CREATE TABLE owner (
   user_id           TEXT    NOT NULL,             -- Core's id for the user, from GET /users/current
   open_workspace_id TEXT
 );
+
+read:
+SELECT * FROM owner;
+
+openWorkspace:
+UPDATE owner SET open_workspace_id = ?;
+
+insertRow:
+INSERT INTO owner VALUES ?;

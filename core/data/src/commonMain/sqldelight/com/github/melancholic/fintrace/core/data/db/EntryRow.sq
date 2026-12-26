@@ -61,3 +61,17 @@ FROM anchor n
 WHERE n.account_id = :account
 ORDER BY 6 DESC, 2 DESC, 1 DESC
 LIMIT :limit;
+
+-- workspaceFeed's row for one operation or transfer.
+byId:
+SELECT e.id, e.side, e.kind, e.amount, e.occurred_at, e.offset_seconds, e.local_day, e.comment, e.rate, e.pending,
+       a.id AS account_id, a.name AS account_name, a.currency, a.icon AS account_icon,
+       c.id AS category_id, c.name AS category_name, c.icon AS category_icon,
+       o.amount AS other_amount, b.id AS other_id, b.name AS other_name, b.currency AS other_currency,
+       b.icon AS other_icon
+FROM entry e
+JOIN account a ON a.id = e.account_id
+LEFT JOIN category c ON c.id = e.category_id
+LEFT JOIN entry o ON o.id = e.id AND o.side = 'TARGET' AND e.side = 'SOURCE'
+LEFT JOIN account b ON b.id = o.account_id
+WHERE e.id = :id AND e.side <> 'TARGET';

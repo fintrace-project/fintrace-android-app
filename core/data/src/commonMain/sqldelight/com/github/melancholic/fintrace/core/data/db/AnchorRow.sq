@@ -22,3 +22,6 @@ WHERE r.removed = 0
 
 insertRow:
 INSERT INTO anchor_row VALUES ?;
+
+ofAccount:
+SELECT * FROM anchor WHERE account_id = ? ORDER BY occurred_at DESC, id DESC;

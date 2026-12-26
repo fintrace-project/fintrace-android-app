@@ -20,3 +20,6 @@ WHERE r.layer = 1 OR NOT EXISTS (SELECT 1 FROM category_row l WHERE l.id = r.id 
 
 insertRow:
 INSERT INTO category_row VALUES ?;
+
+ofWorkspace:
+SELECT * FROM category WHERE workspace_id = ?;

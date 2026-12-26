@@ -16,3 +16,6 @@ CREATE TABLE workspace (
 
 insertRow:
 INSERT INTO workspace VALUES ?;
+
+listed:
+SELECT * FROM workspace ORDER BY position, id;
