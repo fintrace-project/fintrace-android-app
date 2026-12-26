@@ -21,7 +21,7 @@
         <item quantity="other">%1$d refused</item>
     </plurals>
     <plurals name="status_waiting">
-        <item quantity="one">%1$d waiting</item>
-        <item quantity="other">%1$d waiting</item>
+        <item quantity="one">%1$d pending</item>
+        <item quantity="other">%1$d pending</item>
     </plurals>
 </resources>
