@@ -7,6 +7,7 @@ compileSdkMinor = "2"
 minSdk = "29"
 targetSdk = "36"
 activity = "1.13.1"
+appauth = "0.11.1"
 navigation = "2.10.0"
 koin = "4.2.2"
 spotless = "8.12.0"
@@ -26,6 +27,7 @@ robolectric = "4.18.1"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+appauth = { module = "net.openid:appauth", version.ref = "appauth" }
 androidx-ui-tooling = { module = "androidx.compose.ui:ui-tooling", version.ref = "composeTooling" }
 androidx-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview", version.ref = "composeTooling" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
