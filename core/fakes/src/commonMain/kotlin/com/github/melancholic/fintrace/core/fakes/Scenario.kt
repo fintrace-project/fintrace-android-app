@@ -19,6 +19,9 @@ enum class Scenario {
     // 60-character names, a 255-character comment, 12-digit amounts, 40 categories in one branch.
     LONG_TEXT,
 
+    // Offline with two entries waiting: eight accounts, long names, large and negative balances.
+    MANY_ACCOUNTS,
+
     // A read-only workspace, an archived account and category.
     ARCHIVED,
     SIGNED_OUT,

@@ -72,6 +72,11 @@ internal fun datasetOf(scenario: Scenario): Dataset {
 
         Scenario.LONG_TEXT -> Dataset(listOf(longBook()))
 
+        Scenario.MANY_ACCOUNTS -> Dataset(
+            listOf(manyAccountsBook(), emptyBook(space = 2)),
+            sync = SyncState(waiting = 2, stopped = Stopped.Offline, lastPassAt = anHourAgo),
+        )
+
         Scenario.ARCHIVED -> Dataset(listOf(archivedBook()))
 
         Scenario.SIGNED_OUT -> Dataset(
@@ -149,6 +154,38 @@ private class Household(
         book.balance(travel, units(100), daysAgo(0), pending = true)
         book.balance(savings, units(1_250), daysAgo(0), pending = true)
     }
+}
+
+private fun manyAccountsBook(): Book {
+    val book = BookBuilder(1, "Personal").systemCategories()
+    val groceries = book.category("Groceries", Kind.EXPENSE, "icon.food.groceries", book.expense)
+
+    // Opened with [opening], last used [days] ago for [amount].
+    fun account(
+        name: String,
+        icon: String,
+        opening: Long,
+        days: Int,
+        amount: Long,
+        currency: String = "EUR",
+    ): AccountRef {
+        val account = book.account(name, currency, icon)
+        book.balance(account, units(opening), daysAgo(62))
+        book.entry(Kind.EXPENSE, account, groceries, units(amount), daysAgo(days))
+        return account
+    }
+
+    val card = account("Card for everyday spending and the shared household bills", "icon.finance.card", 1_900, days = 3, amount = 60)
+    val cash = account("Cash", "icon.finance.cash", 150, days = 1, amount = 10)
+    account("Investment account", "icon.finance.account", 1_250_010, days = 4, amount = 10)
+    account("Mortgage on the flat, shared", "icon.finance.account", -124_500, days = 5, amount = 500)
+    account("Savings for the new roof and the windows", "icon.finance.savings", 48_500, days = 10, amount = 100, currency = "USD")
+    account("Travel card", "icon.finance.card", 340, days = 20, amount = 30)
+    account("Coin jar", "icon.finance.wallet", 65, days = 30, amount = 5)
+    account("Business account", "icon.finance.wallet", 2_250, days = 40, amount = 50, currency = "USD")
+    book.entry(Kind.EXPENSE, card, groceries, units(20), daysAgo(0), pending = true)
+    book.transfer(leg(card, 50), leg(cash, 50), daysAgo(0), rate = null, pending = true)
+    return book.build()
 }
 
 private fun refusedDataset(): Dataset {

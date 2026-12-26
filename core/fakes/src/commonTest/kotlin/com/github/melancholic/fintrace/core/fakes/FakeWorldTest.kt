@@ -238,6 +238,15 @@ class FakeWorldTest {
     }
 
     @Test
+    fun `the many accounts world has eight, two entries waiting and no network`() = runTest {
+        val world = FakeWorld(Scenario.MANY_ACCOUNTS)
+
+        assertEquals(8, world.accounts().size)
+        assertEquals(2, world.accounts().count { it.balance.waiting > 0 })
+        assertEquals(Stopped.Offline, world.sync.state.value.stopped)
+    }
+
+    @Test
     fun `a longer feed is a larger limit`() = runTest {
         val world = FakeWorld(Scenario.ORDINARY)
         val all = world.ledger.feed(world.home().id, ALL).first()
