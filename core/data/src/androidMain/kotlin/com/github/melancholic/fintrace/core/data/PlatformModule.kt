@@ -9,6 +9,12 @@ import org.koin.dsl.module
 internal actual val platformModule: Module = module {
     single<DatabaseFiles> {
         val context = get<Context>()
-        DatabaseFiles { userId -> AndroidSqliteDriver(databaseSchema, context, databaseFile(userId)) }
+        object : DatabaseFiles {
+            override fun open(userId: String) = AndroidSqliteDriver(databaseSchema, context, databaseFile(userId))
+
+            override fun delete(userId: String) {
+                context.deleteDatabase(databaseFile(userId))
+            }
+        }
     }
 }
