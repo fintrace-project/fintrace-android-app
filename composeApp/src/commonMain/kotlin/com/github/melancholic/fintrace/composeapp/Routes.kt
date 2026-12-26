@@ -6,10 +6,17 @@ import kotlinx.serialization.Serializable
 
 // Outside a workspace
 @Serializable
-internal data object WelcomeRoute
+internal data class WelcomeRoute(
+    // Opened from the strip: the browser opens without another tap.
+    val signIn: Boolean = false
+)
 
 @Serializable
 internal data object ConnectionRoute
+
+// In place of every page while the local copy cannot be read.
+@Serializable
+internal data object BrokenCopyRoute
 
 @Serializable
 internal data object WorkspacesRoute

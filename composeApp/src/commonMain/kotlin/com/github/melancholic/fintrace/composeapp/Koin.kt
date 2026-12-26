@@ -1,6 +1,7 @@
 package com.github.melancholic.fintrace.composeapp
 
 import com.github.melancholic.fintrace.core.auth.authModule
+import com.github.melancholic.fintrace.core.data.LocalCopyHealth
 import com.github.melancholic.fintrace.core.data.dataModule
 import com.github.melancholic.fintrace.core.domain.Ledger
 import com.github.melancholic.fintrace.feature.accounts.accountsModule
@@ -17,7 +18,9 @@ import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
 private val appModule = module {
-    viewModel { StartViewModel(get(), openWorkspace = { get<Ledger>().openWorkspace() }) }
+    viewModel {
+        StartViewModel(get(), openWorkspace = { get<Ledger>().openWorkspace() }, brokenCopy = get<LocalCopyHealth>().broken)
+    }
     viewModelOf(::SyncRequests)
     viewModelOf(::ShellViewModel)
 }
