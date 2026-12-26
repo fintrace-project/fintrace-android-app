@@ -21,9 +21,13 @@ import io.ktor.client.plugins.logging.Logger
 import io.ktor.client.plugins.logging.Logging
 import io.ktor.client.plugins.logging.SIMPLE
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.datetime.format.DateTimeComponents
+import kotlinx.datetime.format.parseOrNull
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 private val CONNECT_TIMEOUT = 10.seconds
 private val REQUEST_TIMEOUT = 30.seconds
@@ -33,6 +37,7 @@ class CoreClient(
     baseUrl: String,
     engine: HttpClientEngine,
     extraHeaders: Map<String, String> = emptyMap(),
+    onDate: (Instant) -> Unit = {},
     token: suspend () -> String?,
 ) : AutoCloseable {
     init {
@@ -47,7 +52,13 @@ class CoreClient(
             // A redirect is a sign-in page or a proxy, never Core: followed, it could read as a 200.
             followRedirects = false
             // In the client, so a call whose result nobody reads still throws.
-            HttpResponseValidator { validateResponse(::requireSuccess) }
+            HttpResponseValidator {
+                validateResponse { response ->
+                    requireSuccess(response)
+                    // After the check: a captive portal's clock is not Core's.
+                    dateOf(response)?.let(onDate)
+                }
+            }
             install(HttpTimeout) {
                 connectTimeoutMillis = CONNECT_TIMEOUT.inWholeMilliseconds
                 requestTimeoutMillis = REQUEST_TIMEOUT.inWholeMilliseconds
@@ -81,3 +92,7 @@ class CoreClient(
 
     override fun close() = http.close()
 }
+
+private fun dateOf(response: HttpResponse): Instant? = response.headers[HttpHeaders.Date]
+    ?.let { DateTimeComponents.Formats.RFC_1123.parseOrNull(it) }
+    ?.toInstantUsingOffset()
