@@ -5,9 +5,12 @@ will be kept there and sent to fintrace once the phone is online again.
 
 Kotlin Multiplatform with Compose Multiplatform. Android comes first; iOS is a target of the same code.
 
-**Status:** just started: the app opens on an empty start screen.
+**Status:** just started: the app opens on an empty start screen. The client of Core's API is in place, unused yet.
 
 ## Build and run
+
+The API client is generated during the build from the `openapi.json` of the Core release pinned as
+`coreApiVersion` in `gradle.properties`, downloaded from GitHub. `-PcoreSpec=<path>` takes a local file instead.
 
 You need a JDK 21 and the Android SDK, with `JAVA_HOME` and `ANDROID_HOME` pointing at them.
 

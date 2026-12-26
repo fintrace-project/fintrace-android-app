@@ -7,7 +7,8 @@ Android first; iOS is a target of the same code. It is to work offline.
 
 Versions live in `gradle/libs.versions.toml` and **change only through the coordinator**: Kotlin 2.5.0,
 Compose Multiplatform 1.13.0 (Material 3), AGP 9.5.3, Gradle 9.9.4 on a JDK 21 daemon, Navigation Compose
-2.10.0, Koin 4.2.2, Spotless with ktlint 1.8.0. `compileSdk` 37.2, `targetSdk` 36, `minSdk` 29.
+2.10.0, Koin 4.2.2, Ktor 3.6.3, kotlinx-serialization-json 1.13.0, kotlinx-datetime 0.9.1, OpenAPI Generator
+7.14.0, Spotless with ktlint 1.8.0. `compileSdk` 37.2, `targetSdk` 36, `minSdk` 29.
 
 ## Modules
 
@@ -25,6 +26,19 @@ Compose Multiplatform 1.13.0 (Material 3), AGP 9.5.3, Gradle 9.9.4 on a JDK 21 d
 
 - **No feature depends on another feature** (the build fails on it).
 - **No Compose in `core:api`, `core:data` or `core:auth`.**
+
+## The API client
+
+`core:api` generates models and API classes into `build/` from the `openapi.json` of the Core release
+`coreApiVersion` (`gradle.properties`), or from `-PcoreSpec=<path>`, relative to the repository root, for an
+unreleased one. Never edit or commit generated code; never copy a DTO by hand. `CoreClient` is the entry
+point; `bodyOrThrow()` tells Core's problem (`CoreRefusal`) from any other answer (`ForeignAnswer`).
+
+- A `number` is `Decimal`, the digits as they came; an amount is `toTenThousandths()` / `ofTenThousandths()`,
+  which fail rather than round or wrap. Core's `numeric(19,4)` is wider than a `Long` of ten-thousandths.
+- A `date-time` is `OffsetTimestamp`, local time and offset; never an `Instant` on the wire.
+- The feeds' `oneOf` items are written by hand (`FeedItems.kt`), as are the files listed in
+  `.openapi-generator-ignore`: a new item type in Core needs a case there.
 
 ## Rules
 
