@@ -98,7 +98,7 @@ private fun NavController.open(tab: Tab, from: Tab) {
 }
 
 private fun routeOf(target: StatusTarget): Any = when (target) {
-    StatusTarget.SIGN_IN -> WelcomeRoute
+    StatusTarget.SIGN_IN -> WelcomeRoute(signIn = true)
     StatusTarget.CONNECTION -> ConnectionRoute
     StatusTarget.CLOCK -> SettingsRoute
     StatusTarget.REFUSED -> RefusedRoute

@@ -21,7 +21,6 @@ import com.github.melancholic.fintrace.composeapp.resources.page_account_form
 import com.github.melancholic.fintrace.composeapp.resources.page_balance_form
 import com.github.melancholic.fintrace.composeapp.resources.page_categories
 import com.github.melancholic.fintrace.composeapp.resources.page_category_form
-import com.github.melancholic.fintrace.composeapp.resources.page_connection
 import com.github.melancholic.fintrace.composeapp.resources.page_done
 import com.github.melancholic.fintrace.composeapp.resources.page_entry_form
 import com.github.melancholic.fintrace.composeapp.resources.page_import
@@ -29,7 +28,6 @@ import com.github.melancholic.fintrace.composeapp.resources.page_new_workspace
 import com.github.melancholic.fintrace.composeapp.resources.page_not_built
 import com.github.melancholic.fintrace.composeapp.resources.page_refused
 import com.github.melancholic.fintrace.composeapp.resources.page_settings
-import com.github.melancholic.fintrace.composeapp.resources.page_welcome
 import com.github.melancholic.fintrace.composeapp.resources.page_workspaces
 import com.github.melancholic.fintrace.composeapp.resources.tab_operations
 import com.github.melancholic.fintrace.composeapp.resources.tab_statistics
@@ -48,6 +46,9 @@ import com.github.melancholic.fintrace.feature.forms.EntryRequest
 import com.github.melancholic.fintrace.feature.forms.EntryScreen
 import com.github.melancholic.fintrace.feature.overview.OverviewActions
 import com.github.melancholic.fintrace.feature.overview.OverviewScreen
+import com.github.melancholic.fintrace.feature.settings.ConnectionScreen
+import com.github.melancholic.fintrace.feature.settings.SettingsScreen
+import com.github.melancholic.fintrace.feature.settings.WelcomeScreen
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -62,14 +63,24 @@ internal fun Pages(
     val back: () -> Unit = { if (navigation.previousBackStackEntry != null) navigation.popBackStack() }
     val openAccount: (AccountId) -> Unit = { navigation.navigate(AccountRoute(it.value)) }
     NavHost(navigation, startDestination = start, modifier) {
-        composable<WelcomeRoute> { Placeholder(Res.string.page_welcome, onDone = back) }
-        composable<ConnectionRoute> { Placeholder(Res.string.page_connection, back) }
+        composable<WelcomeRoute> { entry ->
+            WelcomeScreen(
+                signInAtOnce = entry.toRoute<WelcomeRoute>().signIn,
+                onConnection = { navigation.navigate(ConnectionRoute) },
+                onDone = back,
+                onBack = back.takeIf { navigation.previousBackStackEntry != null },
+            )
+        }
+        composable<ConnectionRoute> { ConnectionScreen(onBack = back) }
+        composable<BrokenCopyRoute> { BrokenCopyPage(onSettings = { navigation.navigate(SettingsRoute) }) }
         composable<WorkspacesRoute> {
             Placeholder(
                 Res.string.page_workspaces,
                 back.takeIf { start != WorkspacesRoute },
                 onDone = back,
                 next = Res.string.page_new_workspace to { navigation.navigate(NewWorkspaceRoute) },
+                // The tabs' menu is out of reach while no workspace is open, and signing out is behind it.
+                settings = { navigation.navigate(SettingsRoute) },
             )
         }
         composable<NewWorkspaceRoute> { Placeholder(Res.string.page_new_workspace, back) }
@@ -99,7 +110,9 @@ internal fun Pages(
         composable<BalanceFormRoute> { Placeholder(Res.string.page_balance_form, back) }
         composable<CategoriesRoute> { Placeholder(Res.string.page_categories, back) }
         composable<RefusedRoute> { Placeholder(Res.string.page_refused, back) }
-        composable<SettingsRoute> { Placeholder(Res.string.page_settings, back) }
+        composable<SettingsRoute> {
+            SettingsScreen(onConnection = { navigation.navigate(ConnectionRoute) }, onBack = back)
+        }
     }
 }
 
@@ -164,12 +177,14 @@ private fun Placeholder(
     onBack: (() -> Unit)? = null,
     onDone: (() -> Unit)? = null,
     next: Pair<StringResource, () -> Unit>? = null,
+    settings: (() -> Unit)? = null,
 ) {
     PageScaffold(stringResource(title), onBack = onBack) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).padding(16.dp)) {
             Text(stringResource(Res.string.page_not_built), color = MaterialTheme.colorScheme.onSurfaceVariant)
             onDone?.let { TextButton(it) { Text(stringResource(Res.string.page_done)) } }
             next?.let { (label, open) -> TextButton(open) { Text(stringResource(label)) } }
+            settings?.let { TextButton(it) { Text(stringResource(Res.string.page_settings)) } }
         }
     }
 }

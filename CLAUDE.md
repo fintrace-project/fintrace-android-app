@@ -51,7 +51,8 @@ adb shell settings put system font_scale 2.0            # the largest text
 ```
 
 Tests build a `FakeWorld(Scenario.…)`; previews live in `androidApp/src/debug`, one file per feature. The plain
-`MainActivity` opens on the welcome page until sign-in is built.
+`MainActivity` signs in against the realm (AppAuth, tokens under a Keystore key) from the welcome page; on iOS
+sign-in is not built yet.
 
 ## The API client
 
