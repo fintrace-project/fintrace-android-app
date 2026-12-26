@@ -5,4 +5,5 @@
         <item quantity="one">%1$d pending</item>
         <item quantity="other">%1$d pending</item>
     </plurals>
+    <string name="page_back">Back</string>
 </resources>
