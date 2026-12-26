@@ -43,6 +43,9 @@ import com.github.melancholic.fintrace.feature.accounts.AccountActions
 import com.github.melancholic.fintrace.feature.accounts.AccountScreen
 import com.github.melancholic.fintrace.feature.accounts.AccountsScreen
 import com.github.melancholic.fintrace.feature.feed.FeedScreen
+import com.github.melancholic.fintrace.feature.forms.EntryMode
+import com.github.melancholic.fintrace.feature.forms.EntryRequest
+import com.github.melancholic.fintrace.feature.forms.EntryScreen
 import com.github.melancholic.fintrace.feature.overview.OverviewActions
 import com.github.melancholic.fintrace.feature.overview.OverviewScreen
 import org.jetbrains.compose.resources.StringResource
@@ -83,14 +86,14 @@ internal fun Pages(
             account(navigation, back)
         }
         navigation<OperationsTab>(startDestination = OperationsRoute) {
-            composable<OperationsRoute> { FeedScreen(onEntry = { navigation.navigate(editing(it)) }) }
+            composable<OperationsRoute> { FeedScreen(onEntry = { navigation.openForm(editing(it)) }) }
             account(navigation, back)
         }
         navigation<StatisticsTab>(startDestination = StatisticsRoute) {
             composable<StatisticsRoute> { Placeholder(Res.string.tab_statistics) }
         }
 
-        composable<EntryFormRoute> { Placeholder(Res.string.page_entry_form, back) }
+        entryForm(navigation)
         composable<AccountFormRoute> { Placeholder(Res.string.page_account_form, back) }
         composable<CategoryFormRoute> { Placeholder(Res.string.page_category_form, back) }
         composable<BalanceFormRoute> { Placeholder(Res.string.page_balance_form, back) }
@@ -106,7 +109,7 @@ private fun overviewActions(navigation: NavController, onTab: (Tab) -> Unit) = O
     account = { navigation.navigate(AccountRoute(it.value)) },
     allAccounts = { onTab(Tab.ACCOUNTS) },
     allEntries = { onTab(Tab.OPERATIONS) },
-    entry = { navigation.navigate(editing(it)) },
+    entry = { navigation.openForm(editing(it)) },
 )
 
 // An account opens over the tab it was tapped in.
@@ -119,13 +122,35 @@ private fun NavGraphBuilder.account(navigation: NavController, back: () -> Unit)
                 back = back,
                 edit = { navigation.navigate(AccountFormRoute(FormMode.EDIT, account)) },
                 recordBalance = { navigation.navigate(BalanceFormRoute(account)) },
-                entry = { navigation.navigate(editing(it, account)) },
+                entry = { navigation.openForm(editing(it, account)) },
                 // Booked as any operation: the route carries no amount.
-                book = { navigation.navigate(EntryFormRoute(accountId = account)) },
+                book = { navigation.openForm(EntryFormRoute(accountId = account)) },
             ),
         )
     }
 }
+
+private fun NavGraphBuilder.entryForm(navigation: NavController) {
+    composable<EntryFormRoute> { entry ->
+        val route = entry.toRoute<EntryFormRoute>()
+        // A second tap on Close must not take the page under the form with it.
+        val close: () -> Unit = { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() }
+        val mode = when (route.mode) {
+            FormMode.NEW -> EntryMode.NEW
+            FormMode.EDIT -> EntryMode.EDIT
+            FormMode.REPEAT -> EntryMode.REPEAT
+            FormMode.CORRECT -> null
+        }
+        if (mode == null) {
+            Placeholder(Res.string.page_entry_form, close)
+        } else {
+            EntryScreen(EntryRequest(route.transfer, mode, route.id, route.accountId), close)
+        }
+    }
+}
+
+// Tapped twice, a row or the + still opens one form.
+internal fun NavController.openForm(route: Any) = navigate(route) { launchSingleTop = true }
 
 private fun editing(item: FeedItem, account: String? = null): EntryFormRoute = when (item) {
     is Operation -> EntryFormRoute(mode = FormMode.EDIT, id = item.id.value, accountId = account)
