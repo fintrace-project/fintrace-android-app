@@ -41,3 +41,6 @@ FROM account a
 JOIN workspace w ON w.id = a.workspace_id
 WHERE a.workspace_id = :workspace
 ORDER BY a.name, a.id;
+
+byId:
+SELECT * FROM account WHERE id = ?;
