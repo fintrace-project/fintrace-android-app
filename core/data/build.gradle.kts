@@ -19,6 +19,9 @@ kotlin {
         iosMain.dependencies {
             implementation(libs.sqldelight.native.driver)
         }
+        commonTest.dependencies {
+            implementation(libs.kotlinx.coroutines.test)
+        }
         getByName("androidHostTest").dependencies {
             implementation(libs.sqldelight.jvm.driver)
         }
