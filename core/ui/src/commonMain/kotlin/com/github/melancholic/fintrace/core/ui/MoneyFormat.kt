@@ -30,3 +30,9 @@ internal expect fun formatMagnitude(amount: Amount, currency: String): String
 
 // Core's rate as it came, up to six decimals, in the phone's way of writing numbers.
 internal expect fun formatRate(rate: String): String
+
+// The mark the phone writes before the decimals: what a typed figure is shown with.
+fun decimalSeparator(): Char = if (',' in formatRate("1.5")) ',' else '.'
+
+// The currency's sign in the phone's language, its code where it has none.
+expect fun currencySymbol(currency: String): String

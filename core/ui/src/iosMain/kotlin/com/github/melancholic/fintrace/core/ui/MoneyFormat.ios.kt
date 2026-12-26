@@ -26,3 +26,8 @@ internal actual fun formatRate(rate: String): String {
     }
     return formatter.stringFromNumber(NSDecimalNumber.decimalNumberWithString(rate)).orEmpty()
 }
+
+actual fun currencySymbol(currency: String): String = NSNumberFormatter().apply {
+    numberStyle = NSNumberFormatterCurrencyStyle
+    currencyCode = currency
+}.currencySymbol

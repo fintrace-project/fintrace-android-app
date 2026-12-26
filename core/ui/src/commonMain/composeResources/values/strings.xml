@@ -54,4 +54,6 @@
     <string name="first_failed_text">It is not on this phone yet.</string>
     <string name="first_missing_title">Not on this phone yet</string>
     <string name="first_retry">Try again</string>
+    <string name="form_close">Close</string>
+    <string name="dialog_cancel">Cancel</string>
 </resources>

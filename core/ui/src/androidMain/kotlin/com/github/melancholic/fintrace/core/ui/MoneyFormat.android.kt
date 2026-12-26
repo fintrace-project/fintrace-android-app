@@ -17,3 +17,5 @@ internal actual fun formatRate(rate: String): String = with(NumberFormat.getNumb
     maximumFractionDigits = 6
     format(BigDecimal(rate))
 }
+
+actual fun currencySymbol(currency: String): String = Currency.getInstance(currency).symbol

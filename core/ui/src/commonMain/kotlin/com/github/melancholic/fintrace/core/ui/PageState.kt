@@ -66,13 +66,14 @@ fun ActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     main: Boolean = true,
+    enabled: Boolean = true,
 ) {
     val colors = if (main) {
         ButtonDefaults.buttonColors()
     } else {
         ButtonDefaults.buttonColors(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface)
     }
-    Button(onClick, modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium, colors = colors) {
+    Button(onClick, modifier.heightIn(min = 48.dp), enabled = enabled, shape = MaterialTheme.shapes.medium, colors = colors) {
         Text(text, textAlign = TextAlign.Center)
     }
 }
