@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -70,6 +71,23 @@ class LocalSyncTest {
     }
 
     @Test
+    fun `a cancelled pass is run again`() = runBlocking {
+        val asked = CompletableDeferred<Unit>()
+        phone.core.instead = { _, _ ->
+            asked.complete(Unit)
+            awaitCancellation()
+        }
+        val pass = launch(Dispatchers.Default) { sync.run() }
+        asked.await()
+        phone.core.instead = null
+
+        pass.cancelAndJoin()
+
+        await { it.activity == SyncState.Activity.IDLE && it.lastPassAt != null }
+        Unit
+    }
+
+    @Test
     fun `two passes never run together`() = runBlocking {
         phone.core.instead = { _, _ ->
             delay(20)
@@ -86,20 +104,6 @@ class LocalSyncTest {
         assertEquals(listOf("users/current", "workspaces"), paths.takeLast(2))
         assertEquals(2, paths.count { it == "users/current" })
         assertEquals(1, paths.count { it.endsWith("/feed") })
-    }
-
-    @Test
-    fun `a cancelled pass leaves nothing running`() = runBlocking {
-        phone.core.instead = { _, _ ->
-            delay(60_000)
-            null
-        }
-        val pass = launch(Dispatchers.Default) { sync.run() }
-        await { it.activity == SyncState.Activity.PULLING }
-
-        pass.cancelAndJoin()
-
-        assertEquals(SyncState(), sync.state.value)
     }
 
     private val uncaught = CopyOnWriteArrayList<Throwable>()
