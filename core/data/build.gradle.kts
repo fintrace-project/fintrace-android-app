@@ -1,5 +1,6 @@
 plugins {
     id("fintrace.kmp.library")
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.sqldelight)
 }
 
@@ -9,6 +10,7 @@ kotlin {
             implementation(project(":core:api"))
             implementation(project(":core:domain"))
             implementation(libs.koin.core)
+            implementation(libs.kotlinx.serialization.json)
             implementation(libs.sqldelight.coroutines)
         }
         androidMain.dependencies {
