@@ -13,6 +13,7 @@ import com.github.melancholic.fintrace.core.ui.resources.ellipsis_vertical
 import com.github.melancholic.fintrace.core.ui.resources.layout_dashboard
 import com.github.melancholic.fintrace.core.ui.resources.list
 import com.github.melancholic.fintrace.core.ui.resources.pen
+import com.github.melancholic.fintrace.core.ui.resources.pencil
 import com.github.melancholic.fintrace.core.ui.resources.plus
 import com.github.melancholic.fintrace.core.ui.resources.wallet
 
@@ -30,6 +31,7 @@ object FintraceIcons {
     val layoutDashboard = Res.drawable.layout_dashboard
     val list = Res.drawable.list
     val pen = Res.drawable.pen
+    val pencil = Res.drawable.pencil
     val plus = Res.drawable.plus
     val wallet = Res.drawable.wallet
 }
