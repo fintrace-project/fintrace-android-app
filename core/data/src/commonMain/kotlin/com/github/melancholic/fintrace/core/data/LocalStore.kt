@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -65,7 +66,15 @@ internal class LocalStore(
         }
     }
 
-    suspend fun current(): LocalFile? = file(userOf(session.state.value))
+    // Who is signed in; null when nobody is.
+    val users = session.state.map(::userOf)
+
+    // The same, once the secure storage was read.
+    suspend fun user(): String? = userOf(session.state.first { it != SessionState.Starting })
+
+    fun userNow(): String? = userOf(session.state.value)
+
+    suspend fun current(): LocalFile? = file(userNow())
 
     suspend fun file(user: String?): LocalFile? = withContext(dispatcher) {
         // The caller read the user before getting this thread: they may have signed out since.
