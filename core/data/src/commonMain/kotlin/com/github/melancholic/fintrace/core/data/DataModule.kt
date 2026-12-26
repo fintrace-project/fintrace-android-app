@@ -1,10 +1,41 @@
 package com.github.melancholic.fintrace.core.data
 
+import com.github.melancholic.fintrace.core.domain.Ledger
+import com.github.melancholic.fintrace.core.domain.LocalData
+import com.github.melancholic.fintrace.core.domain.PhoneClock
+import com.github.melancholic.fintrace.core.domain.Statistics
+import com.github.melancholic.fintrace.core.domain.Sync
+import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.datetime.TimeZoneContext
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
 internal expect val platformModule: Module
 
+// Not bound as the bare types, which another module may want its own of.
+internal class DataScope(
+    val scope: CoroutineScope,
+)
+
+internal class CoreEngine(
+    val engine: HttpClientEngine,
+)
+
+// Needs a Session, AccessTokens and a Connection from whoever signs in.
 val dataModule: Module = module {
     includes(platformModule)
+    single { DataScope(CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+    single<PhoneClock> { SystemPhoneClock(get<DataScope>().scope) }
+    single { LocalStore(get(), get(), get<DataScope>().scope) }
+    single<Ledger> { LocalLedger(get(), get()) }
+    single<Statistics> { LocalStatistics(get()) }
+    single<LocalData> { DeviceData(get()) }
+    single<Sync> {
+        val zone = { TimeZoneContext.System.currentTimeZone().id }
+        val pull = CorePull(get(), get(), get(), get(), get(), get<CoreEngine>().engine, zone)
+        LocalSync(pull, get(), get<DataScope>().scope)
+    }
 }
