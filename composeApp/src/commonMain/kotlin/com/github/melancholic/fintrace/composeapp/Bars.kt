@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.DropdownMenu
@@ -49,8 +50,10 @@ import com.github.melancholic.fintrace.composeapp.resources.bar_menu
 import com.github.melancholic.fintrace.composeapp.resources.page_categories
 import com.github.melancholic.fintrace.composeapp.resources.page_refused
 import com.github.melancholic.fintrace.composeapp.resources.page_settings
+import com.github.melancholic.fintrace.composeapp.resources.strip_archived
 import com.github.melancholic.fintrace.core.domain.SyncState
 import com.github.melancholic.fintrace.core.domain.Workspace
+import com.github.melancholic.fintrace.core.domain.WorkspaceStatus
 import com.github.melancholic.fintrace.core.ui.FintraceIcons
 import com.github.melancholic.fintrace.core.ui.StatusStrip
 import com.github.melancholic.fintrace.core.ui.StatusTarget
@@ -79,8 +82,23 @@ internal fun WorkspaceBar(
             Box(Modifier.weight(1f)) { Pill(workspace?.name.orEmpty(), onWorkspaces) }
             Menu(sync.refused, onCategories, onRefused, onSettings)
         }
+        if (workspace?.status == WorkspaceStatus.ARCHIVED) ArchivedStrip()
         StatusStrip(sync, onStatus)
     }
+}
+
+@Composable
+private fun ArchivedStrip() {
+    Text(
+        stringResource(Res.string.strip_archived),
+        Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .heightIn(min = 32.dp)
+            .wrapContentHeight()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable
