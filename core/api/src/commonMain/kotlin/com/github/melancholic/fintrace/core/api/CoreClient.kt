@@ -15,6 +15,7 @@ import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logger
 import io.ktor.client.plugins.logging.Logging
@@ -31,8 +32,16 @@ private val REQUEST_TIMEOUT = 30.seconds
 class CoreClient(
     baseUrl: String,
     engine: HttpClientEngine,
+    extraHeaders: Map<String, String> = emptyMap(),
     token: suspend () -> String?,
 ) : AutoCloseable {
+    init {
+        // The engine's own complaint would quote the value, a secret pasted with its line end.
+        extraHeaders.forEach { (name, value) ->
+            require(value.all { it in ' '..'~' }) { "The header $name holds a character that cannot be sent" }
+        }
+    }
+
     private val http =
         HttpClient(engine) {
             // A redirect is a sign-in page or a proxy, never Core: followed, it could read as a 200.
@@ -49,11 +58,14 @@ class CoreClient(
                     onRequest { request, _ -> token()?.let { request.bearerAuth(it) } }
                 },
             )
+            defaultRequest { extraHeaders.forEach { (name, value) -> headers[name] = value } }
             install(Logging) {
                 // The default one needs an SLF4J binding on Android and is silent without it.
                 logger = Logger.SIMPLE
                 level = LogLevel.INFO
-                sanitizeHeader { it == HttpHeaders.Authorization }
+                sanitizeHeader { name ->
+                    name == HttpHeaders.Authorization || extraHeaders.keys.any { it.equals(name, ignoreCase = true) }
+                }
             }
         }
 

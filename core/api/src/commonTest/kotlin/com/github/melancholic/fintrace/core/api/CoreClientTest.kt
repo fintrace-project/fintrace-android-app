@@ -54,12 +54,14 @@ class CoreClientTest {
         status: HttpStatusCode = HttpStatusCode.OK,
         contentType: String = "application/json",
         token: String? = "token-1",
+        extraHeaders: Map<String, String> = emptyMap(),
     ) = CoreClient(
         baseUrl = "http://core.test/",
         engine = MockEngine { request ->
             requests += request
             respond(body, status, headersOf(HttpHeaders.ContentType, contentType))
         },
+        extraHeaders = extraHeaders,
         token = { token },
     )
 
@@ -263,5 +265,33 @@ class CoreClientTest {
     @Test
     fun `an empty 204 is success`() = runTest {
         client("", HttpStatusCode.NoContent, "text/plain").operations.cancelOperation("w1", "o1").body()
+    }
+
+    @Test
+    fun `the extra headers go with every request, beside the token`() = runTest {
+        val client = client(page(), extraHeaders = mapOf("X-Service-Id" to "id-1", "X-Service-Secret" to "secret-1"))
+
+        client.workspaces.getWorkspaceFeed("w1").body()
+        client.accounts.getAccountFeed("w1", "a1").body()
+
+        assertEquals(2, requests.size)
+        requests.forEach {
+            assertEquals("id-1", it.headers["X-Service-Id"])
+            assertEquals("secret-1", it.headers["X-Service-Secret"])
+            assertEquals("Bearer token-1", it.headers[HttpHeaders.Authorization])
+        }
+    }
+
+    @Test
+    fun `a header that cannot be sent is refused at once, by its name alone`() {
+        listOf("secret-1\n", "secret-1\r\nX-Other: 1", "\u0000secret-1", "secret-1\t", "secret-1é", "секрет secret-1", "\u007Fsecret-1")
+            .forEach { value ->
+                val failure = assertFailsWith<IllegalArgumentException> {
+                    client(page(), extraHeaders = mapOf("X-Service-Id" to "id-1", "X-Service-Secret" to value))
+                }
+
+                assertContains(failure.message.orEmpty(), "X-Service-Secret")
+                assertFalse("secret-1" in failure.stackTraceToString())
+            }
     }
 }
