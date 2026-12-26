@@ -1,0 +1,35 @@
+### Secrets ###
+.env
+*.jks
+*.keystore
+keystore.properties
+
+### Gradle ###
+.gradle/
+build/
+
+### Kotlin ###
+.kotlin/
+
+### Android ###
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+### IntelliJ IDEA, Android Studio ###
+.idea/
+*.iml
+out/
+
+### Xcode ###
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+### VS Code ###
+.vscode/
+
+.DS_Store
