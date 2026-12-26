@@ -2,7 +2,75 @@ package com.github.melancholic.fintrace.composeapp
 
 import kotlinx.serialization.Serializable
 
+// Arguments are plain strings: Android saves them when it kills the app in the background.
+
+// Outside a workspace
+@Serializable
+internal data object WelcomeRoute
+
+@Serializable
+internal data object ConnectionRoute
+
+@Serializable
+internal data object WorkspacesRoute
+
+// The four tabs
 @Serializable
 internal data object OverviewRoute
 
-internal val startRoute: Any = OverviewRoute
+@Serializable
+internal data object AccountsRoute
+
+@Serializable
+internal data object OperationsRoute
+
+@Serializable
+internal data object StatisticsRoute
+
+// Over a tab, with the bar
+@Serializable
+internal data class AccountRoute(
+    val accountId: String
+)
+
+// Full screen, without the bar
+@Serializable
+internal data class EntryFormRoute(
+    val transfer: Boolean = false,
+    val mode: FormMode = FormMode.NEW,
+    // Of the entry to edit or repeat, or the refused write.
+    val id: String? = null,
+    val accountId: String? = null,
+)
+
+@Serializable
+internal data class AccountFormRoute(
+    val mode: FormMode = FormMode.NEW,
+    val id: String? = null
+)
+
+@Serializable
+internal data class CategoryFormRoute(
+    val mode: FormMode = FormMode.NEW,
+    val id: String? = null,
+    val parentId: String? = null,
+)
+
+@Serializable
+internal data class BalanceFormRoute(
+    val accountId: String,
+    val refused: Long? = null
+)
+
+@Serializable
+internal data object CategoriesRoute
+
+@Serializable
+internal data object RefusedRoute
+
+@Serializable
+internal data object SettingsRoute
+
+// CORRECT: a refused write, by its WriteId.
+@Serializable
+internal enum class FormMode { NEW, EDIT, REPEAT, CORRECT }
