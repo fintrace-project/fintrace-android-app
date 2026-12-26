@@ -247,6 +247,16 @@ class FakeWorldTest {
     }
 
     @Test
+    fun `the total is Core's last answer, without what is pending, converted in whole cents`() = runTest {
+        suspend fun totals(scenario: Scenario) = FakeWorld(scenario).let { assertNotNull(it.statistics.totals(it.home().id).first()).value }
+        val ordinary = totals(Scenario.ORDINARY)
+        val pending = totals(Scenario.PENDING)
+
+        assertEquals(ordinary.byCurrency, pending.byCurrency)
+        assertEquals(Amount(46_790_900), ordinary.converted?.amount)
+    }
+
+    @Test
     fun `a longer feed is a larger limit`() = runTest {
         val world = FakeWorld(Scenario.ORDINARY)
         val all = world.ledger.feed(world.home().id, ALL).first()
