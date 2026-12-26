@@ -27,6 +27,12 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
+      # Robolectric's Android jar, 220 MB, which setup-gradle does not keep.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+
       # `clean`: an incremental build can hide a compile error in the test sources.
       - name: Build
         run: ./gradlew --no-daemon clean :build-logic:test :androidApp:assembleDebug :androidApp:assembleRelease testAndroidHostTest spotlessCheck :androidApp:lintDebug
