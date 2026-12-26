@@ -18,6 +18,7 @@ import org.koin.dsl.module
 
 private val appModule = module {
     viewModel { StartViewModel(get(), openWorkspace = { get<Ledger>().openWorkspace() }) }
+    viewModelOf(::SyncRequests)
     viewModelOf(::ShellViewModel)
 }
 
