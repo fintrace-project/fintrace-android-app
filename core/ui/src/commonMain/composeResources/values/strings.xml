@@ -6,4 +6,21 @@
         <item quantity="other">%1$d pending</item>
     </plurals>
     <string name="page_back">Back</string>
+    <string name="status_offline">Offline</string>
+    <string name="status_unavailable">fintrace does not answer</string>
+    <string name="status_sign_in">Sign in again to sync</string>
+    <string name="status_no_access">No access to fintrace</string>
+    <string name="status_clock_ahead">The phone’s clock is ahead: set the time</string>
+    <string name="status_until">Waiting for the clock</string>
+    <string name="status_another_user">Signed in as another user</string>
+    <string name="status_app_outdated">Update the app to sync</string>
+    <string name="status_core_outdated">The server is too old to sync with</string>
+    <plurals name="status_refused">
+        <item quantity="one">%1$d refused</item>
+        <item quantity="other">%1$d refused</item>
+    </plurals>
+    <plurals name="status_waiting">
+        <item quantity="one">%1$d waiting</item>
+        <item quantity="other">%1$d waiting</item>
+    </plurals>
 </resources>
