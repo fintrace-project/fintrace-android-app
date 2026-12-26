@@ -17,4 +17,5 @@ data class Totals(
     val byCurrency: List<Money>,
     val converted: Money?, // null when Core had no rate
     val ratesAsOf: LocalDate?,
+    val withoutRate: List<String>, // held, and not in `converted`; none where there is no converted total
 )

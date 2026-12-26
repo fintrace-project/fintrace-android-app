@@ -41,4 +41,7 @@ enum class Scenario {
 
     // The last sync failed on the phone itself.
     FAILED,
+
+    // ORDINARY with money in a currency there is no rate for.
+    MISSING_RATE,
 }

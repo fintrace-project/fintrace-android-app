@@ -22,6 +22,14 @@ private const val TOTALS = """{"asOf":"2027-02-03","totals":{
 
 private const val NO_RATE = """{"asOf":"2027-02-03","totals":{"byCurrency":[],"converted":null}}"""
 
+// Nothing of XTS is held, so it is not missed.
+private const val PARTLY = """{"asOf":"2027-02-03","totals":{
+    "byCurrency":[{"currency":"EUR","total":600},{"currency":"GEL","total":50},{"currency":"XTS","total":0}],
+    "converted":{"currency":"EUR","total":600,"coveredCurrencies":["EUR"],"ratesAsOf":"2027-02-02","byCurrency":[]}}}"""
+
+private const val NOTHING_COVERED = """{"asOf":"2027-02-03","totals":{"byCurrency":[{"currency":"GEL","total":50}],
+    "converted":{"currency":"EUR","total":0,"coveredCurrencies":[],"ratesAsOf":"2027-02-02","byCurrency":[]}}}"""
+
 class LocalStatisticsTest {
     private val files = TestFiles()
     private val scope = CoroutineScope(Dispatchers.Default)
@@ -51,6 +59,23 @@ class LocalStatisticsTest {
         assertEquals(listOf(Money(Amount(6_000_000), "EUR"), Money(Amount(-50_000), "USD")), fetched.value.byCurrency)
         assertEquals(Money(Amount(5_955_000), "EUR"), fetched.value.converted)
         assertEquals(LocalDate(2027, 2, 2), fetched.value.ratesAsOf)
+        assertEquals(emptyList(), fetched.value.withoutRate)
+    }
+
+    @Test
+    fun `what the converted total leaves out is named, unless there is nothing in it`() {
+        keep(PARTLY)
+
+        assertEquals(listOf("GEL"), totals()!!.value.withoutRate)
+        assertEquals(Money(Amount(6_000_000), "EUR"), totals()!!.value.converted)
+    }
+
+    @Test
+    fun `a conversion that covers nothing is none`() {
+        keep(NOTHING_COVERED)
+
+        assertNull(totals()!!.value.converted)
+        assertEquals(emptyList(), totals()!!.value.withoutRate)
     }
 
     @Test

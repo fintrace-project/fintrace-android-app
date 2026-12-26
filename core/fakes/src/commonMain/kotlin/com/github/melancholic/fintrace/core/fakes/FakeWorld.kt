@@ -259,6 +259,8 @@ private fun Book.transferOf(write: Write.CreateTransfer): Transfer? {
 
 private fun Book.refOf(id: AccountId) = accounts.find { it.id == id }?.ref
 
+private val WITH_RATE = setOf("EUR", "USD")
+
 // As Core last answered: nothing pending in it.
 private fun totalsOf(book: Book): Fetched<Totals>? {
     val at = book.workspace.pulledAt ?: return null
@@ -268,8 +270,10 @@ private fun totalsOf(book: Book): Fetched<Totals>? {
         .filterNot { it.archived || it.pending }
         .groupBy({ it.currency }, { balanceOf(it.ref, NOW, entries, balances) })
         .map { (currency, amounts) -> Money(Amount(amounts.sum()), currency) }
+    val (covered, left) = byCurrency.partition { it.currency in WITH_RATE }
     // A dollar is ten elevenths of a euro here, the sum rounded to cents.
-    val euros = byCurrency.sumOf { if (it.currency == "EUR") it.amount.tenThousandths else it.amount.tenThousandths * 10 / 11 }
+    val euros = covered.sumOf { if (it.currency == "EUR") it.amount.tenThousandths else it.amount.tenThousandths * 10 / 11 }
     val cents = (euros + if (euros < 0) -50 else 50) / 100 * 100
-    return Fetched(Totals(byCurrency, Money(Amount(cents), "EUR"), ratesAsOf = NOW.day), at)
+    val withoutRate = left.filter { it.amount != Amount(0) }.map { it.currency }
+    return Fetched(Totals(byCurrency, Money(Amount(cents), "EUR"), ratesAsOf = NOW.day, withoutRate), at)
 }

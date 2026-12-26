@@ -257,6 +257,17 @@ class FakeWorldTest {
     }
 
     @Test
+    fun `a currency without a rate is left out of the converted total and named`() = runTest {
+        val world = FakeWorld(Scenario.MISSING_RATE)
+
+        val totals = assertNotNull(world.statistics.totals(world.home().id).first()).value
+
+        assertEquals(listOf("GEL"), totals.withoutRate)
+        assertTrue(totals.byCurrency.any { it.currency == "GEL" })
+        assertEquals(Amount(46_790_900), totals.converted?.amount)
+    }
+
+    @Test
     fun `a longer feed is a larger limit`() = runTest {
         val world = FakeWorld(Scenario.ORDINARY)
         val all = world.ledger.feed(world.home().id, ALL).first()
