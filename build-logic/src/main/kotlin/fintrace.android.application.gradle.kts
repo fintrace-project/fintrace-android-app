@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("fintrace.module.rules")
     id("fintrace.spotless")
 }
 
