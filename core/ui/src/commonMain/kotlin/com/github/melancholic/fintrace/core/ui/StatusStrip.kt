@@ -21,6 +21,7 @@ import com.github.melancholic.fintrace.core.ui.resources.status_another_user
 import com.github.melancholic.fintrace.core.ui.resources.status_app_outdated
 import com.github.melancholic.fintrace.core.ui.resources.status_clock_ahead
 import com.github.melancholic.fintrace.core.ui.resources.status_core_outdated
+import com.github.melancholic.fintrace.core.ui.resources.status_failed
 import com.github.melancholic.fintrace.core.ui.resources.status_no_access
 import com.github.melancholic.fintrace.core.ui.resources.status_offline
 import com.github.melancholic.fintrace.core.ui.resources.status_refused
@@ -82,7 +83,7 @@ internal fun isUrgent(state: SyncState): Boolean = state.refused > 0 ||
         null, Stopped.Offline, is Stopped.Unavailable, is Stopped.Until -> false
 
         Stopped.SignInNeeded, Stopped.AnotherUser, Stopped.AppOutdated, Stopped.CoreOutdated,
-        is Stopped.NoAccess, is Stopped.ClockAhead,
+        is Stopped.NoAccess, is Stopped.ClockAhead, Stopped.Failed,
         -> true
     }
 
@@ -96,4 +97,5 @@ private fun textOf(stopped: Stopped): StringResource = when (stopped) {
     Stopped.AnotherUser -> Res.string.status_another_user
     Stopped.AppOutdated -> Res.string.status_app_outdated
     Stopped.CoreOutdated -> Res.string.status_core_outdated
+    Stopped.Failed -> Res.string.status_failed
 }

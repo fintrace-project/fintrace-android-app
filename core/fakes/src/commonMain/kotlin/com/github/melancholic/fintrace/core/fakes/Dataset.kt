@@ -87,6 +87,11 @@ internal fun datasetOf(scenario: Scenario): Dataset {
             importEnd = ImportEnd.SIGN_IN_NEEDED,
         )
 
+        Scenario.FAILED -> Dataset(
+            ordinaryBooks(),
+            sync = SyncState(stopped = Stopped.Failed, lastPassAt = anHourAgo),
+        )
+
         Scenario.CLOCK_AHEAD -> Dataset(
             listOf(
                 Household().apply { book.balance(savings, units(1_500), daysAgo(0), pending = true) }.book.build(),

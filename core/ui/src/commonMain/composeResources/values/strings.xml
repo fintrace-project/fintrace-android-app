@@ -15,6 +15,7 @@
     <string name="status_another_user">Signed in as another user</string>
     <string name="status_app_outdated">Update the app to sync</string>
     <string name="status_core_outdated">The server is too old to sync with</string>
+    <string name="status_failed">Something went wrong on this phone</string>
     <plurals name="status_refused">
         <item quantity="one">%1$d refused</item>
         <item quantity="other">%1$d refused</item>

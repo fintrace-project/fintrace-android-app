@@ -54,4 +54,7 @@ sealed interface Stopped {
 
     // A create answered with an id not the phone's.
     data object CoreOutdated : Stopped
+
+    // Anything unexpected on the phone itself: while saving, or before a request left.
+    data object Failed : Stopped
 }
