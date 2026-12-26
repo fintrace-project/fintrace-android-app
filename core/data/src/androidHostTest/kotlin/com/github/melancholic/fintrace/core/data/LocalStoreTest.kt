@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -42,6 +43,21 @@ class LocalStoreTest {
         }
 
         assertEquals(3, data.unsettled())
+    }
+
+    @Test
+    fun `a file that cannot be opened ends the watch and is told, and opens after a retry`() = runBlocking {
+        val health = LocalCopyHealth()
+        val store = LocalStore(files, session, scope, health = health)
+        val count = store.watch(-1) { queuedWriteQueries.unsettled().executeAsOne().toInt() }
+        files.broken = true
+
+        assertEquals(emptyList(), count.toList())
+        assertTrue(health.broken.value)
+
+        files.broken = false
+        health.retry()
+        assertEquals(0, count.first())
     }
 
     @Test

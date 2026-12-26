@@ -29,7 +29,8 @@ val dataModule: Module = module {
     includes(platformModule)
     single { DataScope(CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     single<PhoneClock> { SystemPhoneClock(get<DataScope>().scope) }
-    single { LocalStore(get(), get(), get<DataScope>().scope) }
+    single { LocalCopyHealth() }
+    single { LocalStore(get(), get(), get<DataScope>().scope, health = get()) }
     single<Ledger> { LocalLedger(get(), get()) }
     single<Statistics> { LocalStatistics(get()) }
     single<LocalData> { DeviceData(get()) }
