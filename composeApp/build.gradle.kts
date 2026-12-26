@@ -14,6 +14,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":core:domain"))
             implementation(project(":core:api"))
             implementation(project(":core:data"))
             implementation(project(":core:auth"))
@@ -26,7 +27,13 @@ kotlin {
             implementation(project(":feature:statistics"))
             implementation(project(":feature:settings"))
             implementation(libs.navigation.compose)
+            implementation(libs.koin.compose.viewmodel)
             implementation(libs.koin.core)
+            implementation(libs.lifecycle.runtime.compose)
+            implementation(libs.lifecycle.viewmodel.compose)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }

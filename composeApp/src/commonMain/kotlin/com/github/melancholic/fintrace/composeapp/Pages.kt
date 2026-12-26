@@ -1,0 +1,97 @@
+package com.github.melancholic.fintrace.composeapp
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
+import com.github.melancholic.fintrace.composeapp.resources.Res
+import com.github.melancholic.fintrace.composeapp.resources.page_account
+import com.github.melancholic.fintrace.composeapp.resources.page_account_form
+import com.github.melancholic.fintrace.composeapp.resources.page_balance_form
+import com.github.melancholic.fintrace.composeapp.resources.page_categories
+import com.github.melancholic.fintrace.composeapp.resources.page_category_form
+import com.github.melancholic.fintrace.composeapp.resources.page_connection
+import com.github.melancholic.fintrace.composeapp.resources.page_done
+import com.github.melancholic.fintrace.composeapp.resources.page_entry_form
+import com.github.melancholic.fintrace.composeapp.resources.page_not_built
+import com.github.melancholic.fintrace.composeapp.resources.page_refused
+import com.github.melancholic.fintrace.composeapp.resources.page_settings
+import com.github.melancholic.fintrace.composeapp.resources.page_welcome
+import com.github.melancholic.fintrace.composeapp.resources.page_workspaces
+import com.github.melancholic.fintrace.composeapp.resources.tab_operations
+import com.github.melancholic.fintrace.composeapp.resources.tab_overview
+import com.github.melancholic.fintrace.composeapp.resources.tab_statistics
+import com.github.melancholic.fintrace.core.domain.AccountId
+import com.github.melancholic.fintrace.core.ui.PageScaffold
+import com.github.melancholic.fintrace.feature.accounts.AccountsScreen
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+internal fun Pages(
+    navigation: NavHostController,
+    start: Any,
+    modifier: Modifier
+) {
+    // The first page stays: popping it would leave an empty screen.
+    val back: () -> Unit = { if (navigation.previousBackStackEntry != null) navigation.popBackStack() }
+    val openAccount: (AccountId) -> Unit = { navigation.navigate(AccountRoute(it.value)) }
+    NavHost(navigation, startDestination = start, modifier) {
+        composable<WelcomeRoute> { Placeholder(Res.string.page_welcome, onDone = back) }
+        composable<ConnectionRoute> { Placeholder(Res.string.page_connection, back) }
+        composable<WorkspacesRoute> { Placeholder(Res.string.page_workspaces, back.takeIf { start != WorkspacesRoute }, onDone = back) }
+
+        navigation<OverviewTab>(startDestination = OverviewRoute) {
+            composable<OverviewRoute> { Placeholder(Res.string.tab_overview) }
+            account(back)
+        }
+        navigation<AccountsTab>(startDestination = AccountsRoute) {
+            composable<AccountsRoute> { AccountsScreen(openAccount) }
+            account(back)
+        }
+        navigation<OperationsTab>(startDestination = OperationsRoute) {
+            composable<OperationsRoute> { Placeholder(Res.string.tab_operations) }
+            account(back)
+        }
+        navigation<StatisticsTab>(startDestination = StatisticsRoute) {
+            composable<StatisticsRoute> { Placeholder(Res.string.tab_statistics) }
+        }
+
+        composable<EntryFormRoute> { Placeholder(Res.string.page_entry_form, back) }
+        composable<AccountFormRoute> { Placeholder(Res.string.page_account_form, back) }
+        composable<CategoryFormRoute> { Placeholder(Res.string.page_category_form, back) }
+        composable<BalanceFormRoute> { Placeholder(Res.string.page_balance_form, back) }
+        composable<CategoriesRoute> { Placeholder(Res.string.page_categories, back) }
+        composable<RefusedRoute> { Placeholder(Res.string.page_refused, back) }
+        composable<SettingsRoute> { Placeholder(Res.string.page_settings, back) }
+    }
+}
+
+// An account opens over the tab it was tapped in.
+private fun NavGraphBuilder.account(back: () -> Unit) {
+    composable<AccountRoute> { Placeholder(Res.string.page_account, back) }
+}
+
+@Composable
+private fun Placeholder(
+    title: StringResource,
+    onBack: (() -> Unit)? = null,
+    onDone: (() -> Unit)? = null
+) {
+    PageScaffold(stringResource(title), onBack = onBack) { insets ->
+        Column(Modifier.fillMaxSize().padding(insets).padding(16.dp)) {
+            Text(stringResource(Res.string.page_not_built), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            onDone?.let { TextButton(it) { Text(stringResource(Res.string.page_done)) } }
+        }
+    }
+}

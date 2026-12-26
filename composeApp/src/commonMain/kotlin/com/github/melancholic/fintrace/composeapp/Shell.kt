@@ -1,0 +1,93 @@
+package com.github.melancholic.fintrace.composeapp
+
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.github.melancholic.fintrace.core.ui.StatusTarget
+import org.koin.compose.viewmodel.koinViewModel
+
+// The bars around a tab's page; every other page is a full screen of its own.
+@Composable
+internal fun Shell(start: Start) {
+    val navigation = rememberNavController()
+    val entry by navigation.currentBackStackEntryAsState()
+    val tab = entry?.destination?.tab
+    NavigationBackHandler(
+        rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = tab != null && tab != Tab.OVERVIEW && entry?.destination?.hasRoute(tab.first::class) == true,
+        onBackCompleted = { tab?.let { navigation.open(Tab.OVERVIEW, from = it) } },
+    )
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
+        topBar = { if (tab != null) TabTopBar(navigation) },
+        bottomBar = { if (tab != null) TabBottomBar(tab, navigation) },
+    ) { bars ->
+        Pages(navigation, start.graph, Modifier.padding(bars).consumeWindowInsets(bars))
+    }
+}
+
+@Composable
+private fun TabTopBar(navigation: NavController) {
+    val shell = koinViewModel<ShellViewModel>()
+    val workspace by shell.workspace.collectAsStateWithLifecycle()
+    val sync by shell.sync.collectAsStateWithLifecycle()
+    WorkspaceBar(
+        workspace = workspace,
+        sync = sync,
+        onWorkspaces = { navigation.navigate(WorkspacesRoute) },
+        onCategories = { navigation.navigate(CategoriesRoute) },
+        onRefused = { navigation.navigate(RefusedRoute) },
+        onSettings = { navigation.navigate(SettingsRoute) },
+        onStatus = { navigation.navigate(routeOf(it)) },
+    )
+}
+
+@Composable
+private fun TabBottomBar(tab: Tab, navigation: NavController) {
+    val workspace by koinViewModel<ShellViewModel>().workspace.collectAsStateWithLifecycle()
+    TabBar(
+        selected = tab,
+        canAdd = workspace?.writable == true,
+        onTab = { navigation.open(it, from = tab) },
+        onAdd = { navigation.navigate(EntryFormRoute()) },
+    )
+}
+
+private val NavDestination.tab: Tab?
+    get() = Tab.entries.find { tab -> hierarchy.any { it.hasRoute(tab.graph::class) } }
+
+// The tab left behind keeps its pages; the open one, tapped again, goes back to its first.
+private fun NavController.open(tab: Tab, from: Tab) {
+    if (tab == from) {
+        popBackStack(tab.first, inclusive = false)
+        return
+    }
+    navigate(tab.graph) {
+        popUpTo(graph.id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+private fun routeOf(target: StatusTarget): Any = when (target) {
+    StatusTarget.SIGN_IN -> WelcomeRoute
+    StatusTarget.CONNECTION -> ConnectionRoute
+    StatusTarget.CLOCK -> SettingsRoute
+    StatusTarget.REFUSED -> RefusedRoute
+}
