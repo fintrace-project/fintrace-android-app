@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_title">fintrace</string>
+    <string name="welcome_text">Your ledger, also without a network. Say first where your server is, then sign in.</string>
+    <string name="welcome_again">Sign in again to sync. What is on this phone stays.</string>
+    <string name="welcome_sign_in">Sign in</string>
+    <string name="welcome_signing_in">Signing in…</string>
+    <string name="welcome_offline">The server does not answer. Check the network and the addresses.</string>
+    <string name="welcome_refused">The sign-in was refused. Check the addresses, the Access token and the account.</string>
+    <string name="connection_title">Connection</string>
+    <string name="connection_server">Server address</string>
+    <string name="connection_issuer">Sign-in address (issuer)</string>
+    <string name="connection_access">Cloudflare Access, only where the server is behind it</string>
+    <string name="connection_access_id">Client ID</string>
+    <string name="connection_access_secret">Client secret</string>
+    <string name="connection_secret_stored">A secret is saved. Leave empty to keep it.</string>
+    <string name="connection_signed_in">Changing an address asks you to sign in again.</string>
+    <string name="connection_save">Save</string>
+    <string name="connection_bad_address">Enter an https address.</string>
+    <string name="connection_bad_id">Enter the client ID, without line breaks.</string>
+    <string name="connection_bad_secret">Enter the secret, without line breaks.</string>
+    <string name="connection_not_saved">Could not be saved.</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_signed_in">Signed in as %1$s</string>
+    <string name="settings_connection">Connection</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_signing_out">Signing out…</string>
+    <string name="settings_sign_out_failed">Could not sign out. Try again.</string>
+    <string name="settings_warning_title">Sign out?</string>
+    <string name="settings_warning_text">The copy of your ledger on this phone is deleted.</string>
+    <string name="settings_warning_unknown">Changes not yet sent may be lost.</string>
+    <plurals name="settings_warning_unsent">
+        <item quantity="one">%1$d change was not sent and will be lost.</item>
+        <item quantity="other">%1$d changes were not sent and will be lost.</item>
+    </plurals>
+    <string name="settings_cancel">Cancel</string>
+</resources>
