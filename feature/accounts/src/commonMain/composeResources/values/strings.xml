@@ -4,5 +4,5 @@
     <string name="accounts_loading">Getting your accounts…</string>
     <string name="accounts_empty">No accounts yet</string>
     <string name="accounts_archived">Archived</string>
-    <string name="account_not_sent">Not sent yet</string>
+    <string name="account_not_sent">Pending</string>
 </resources>
