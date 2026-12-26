@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="total_title">In total</string>
+    <string name="total_at_rates">In total, at the rates of %1$s</string>
+    <string name="total_as_of">In total, as of %1$s, %2$s</string>
+    <string name="total_without_pending">Without pending entries</string>
+    <string name="total_without_rate">%1$s not included: no rate</string>
+    <string name="ago_now">just now</string>
+    <string name="ago_minutes">%1$d min ago</string>
+    <string name="ago_hours">%1$d h ago</string>
+    <plurals name="ago_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <string name="overview_accounts">Accounts</string>
+    <string name="overview_latest">Latest</string>
+    <string name="overview_all">All</string>
+    <string name="overview_all_count">All %1$d</string>
+    <string name="overview_no_entries">No entries yet</string>
+    <string name="overview_only_planned">Only planned entries so far</string>
+    <string name="empty_title">Nothing here yet</string>
+    <string name="empty_text">Start with an account: a card, cash or savings, with what is on it today.</string>
+    <string name="empty_add_account">Add an account</string>
+    <string name="empty_import">Import history</string>
+    <string name="empty_import_note">Import works only while the workspace is empty. The first thing you add closes it for good.</string>
+</resources>

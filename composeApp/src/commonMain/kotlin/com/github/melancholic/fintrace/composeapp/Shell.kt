@@ -38,7 +38,7 @@ internal fun Shell(start: Start) {
         topBar = { if (tab != null) TabTopBar(navigation) },
         bottomBar = { if (tab != null) TabBottomBar(tab, navigation) },
     ) { bars ->
-        Pages(navigation, start.graph, Modifier.padding(bars).consumeWindowInsets(bars))
+        Pages(navigation, start.graph, Modifier.padding(bars).consumeWindowInsets(bars), onTab = navigation::openFirst)
     }
 }
 
@@ -71,6 +71,12 @@ private fun TabBottomBar(tab: Tab, navigation: NavController) {
 
 private val NavDestination.tab: Tab?
     get() = Tab.entries.find { tab -> hierarchy.any { it.hasRoute(tab.graph::class) } }
+
+// A link to a tab, from the overview: its first page, not the one last left there.
+private fun NavController.openFirst(tab: Tab) {
+    open(tab, from = Tab.OVERVIEW)
+    popBackStack(tab.first, inclusive = false)
+}
 
 // The tab left behind keeps its pages; the open one, tapped again, goes back to its first.
 private fun NavController.open(tab: Tab, from: Tab) {

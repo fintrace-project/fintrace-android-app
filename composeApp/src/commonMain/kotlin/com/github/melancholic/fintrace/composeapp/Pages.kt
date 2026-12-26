@@ -32,7 +32,6 @@ import com.github.melancholic.fintrace.composeapp.resources.page_settings
 import com.github.melancholic.fintrace.composeapp.resources.page_welcome
 import com.github.melancholic.fintrace.composeapp.resources.page_workspaces
 import com.github.melancholic.fintrace.composeapp.resources.tab_operations
-import com.github.melancholic.fintrace.composeapp.resources.tab_overview
 import com.github.melancholic.fintrace.composeapp.resources.tab_statistics
 import com.github.melancholic.fintrace.core.domain.AccountId
 import com.github.melancholic.fintrace.core.domain.FeedItem
@@ -43,6 +42,8 @@ import com.github.melancholic.fintrace.core.ui.PageScaffold
 import com.github.melancholic.fintrace.feature.accounts.AccountActions
 import com.github.melancholic.fintrace.feature.accounts.AccountScreen
 import com.github.melancholic.fintrace.feature.accounts.AccountsScreen
+import com.github.melancholic.fintrace.feature.overview.OverviewActions
+import com.github.melancholic.fintrace.feature.overview.OverviewScreen
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -50,7 +51,8 @@ import org.jetbrains.compose.resources.stringResource
 internal fun Pages(
     navigation: NavHostController,
     start: Any,
-    modifier: Modifier
+    modifier: Modifier,
+    onTab: (Tab) -> Unit,
 ) {
     // The first page stays: popping it would leave an empty screen.
     val back: () -> Unit = { if (navigation.previousBackStackEntry != null) navigation.popBackStack() }
@@ -70,7 +72,7 @@ internal fun Pages(
         composable<ImportRoute> { Placeholder(Res.string.page_import, back) }
 
         navigation<OverviewTab>(startDestination = OverviewRoute) {
-            composable<OverviewRoute> { Placeholder(Res.string.tab_overview) }
+            composable<OverviewRoute> { OverviewScreen(overviewActions(navigation, onTab)) }
             account(navigation, back)
         }
         navigation<AccountsTab>(startDestination = AccountsRoute) {
@@ -96,6 +98,15 @@ internal fun Pages(
         composable<SettingsRoute> { Placeholder(Res.string.page_settings, back) }
     }
 }
+
+private fun overviewActions(navigation: NavController, onTab: (Tab) -> Unit) = OverviewActions(
+    addAccount = { navigation.navigate(AccountFormRoute()) },
+    importHistory = { navigation.navigate(ImportRoute(it.value)) },
+    account = { navigation.navigate(AccountRoute(it.value)) },
+    allAccounts = { onTab(Tab.ACCOUNTS) },
+    allEntries = { onTab(Tab.OPERATIONS) },
+    entry = { navigation.navigate(editing(it)) },
+)
 
 // An account opens over the tab it was tapped in.
 private fun NavGraphBuilder.account(navigation: NavController, back: () -> Unit) {
