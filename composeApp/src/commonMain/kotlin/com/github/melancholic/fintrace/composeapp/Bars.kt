@@ -67,6 +67,7 @@ private const val LARGEST_LABEL_SCALE = 1.2f
 internal fun WorkspaceBar(
     workspace: Workspace?,
     sync: SyncState,
+    progress: SyncState.Progress?,
     onWorkspaces: () -> Unit,
     onCategories: () -> Unit,
     onRefused: () -> Unit,
@@ -83,7 +84,7 @@ internal fun WorkspaceBar(
             Menu(sync.refused, onCategories, onRefused, onSettings)
         }
         if (workspace?.status == WorkspaceStatus.ARCHIVED) ArchivedStrip()
-        StatusStrip(sync, onStatus)
+        StatusStrip(sync, onStatus, progress = progress)
     }
 }
 

@@ -7,6 +7,7 @@ import com.github.melancholic.fintrace.core.domain.Ledger
 import com.github.melancholic.fintrace.core.domain.Sync
 import com.github.melancholic.fintrace.core.domain.SyncState
 import com.github.melancholic.fintrace.core.domain.Workspace
+import com.github.melancholic.fintrace.feature.manage.SyncProgress
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,10 +29,12 @@ internal fun addTarget(workspace: Workspace?, accounts: List<Account>): AddTarge
 // What the bars around the tabs show.
 internal class ShellViewModel(
     ledger: Ledger,
-    sync: Sync
+    sync: Sync,
+    progress: SyncProgress,
 ) : ViewModel() {
     val workspace: StateFlow<Workspace?> = ledger.openWorkspace().stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val sync: StateFlow<SyncState> = sync.state
+    val progress: StateFlow<SyncState.Progress?> = progress.shown
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val add: StateFlow<AddTarget?> = ledger.openWorkspace()
