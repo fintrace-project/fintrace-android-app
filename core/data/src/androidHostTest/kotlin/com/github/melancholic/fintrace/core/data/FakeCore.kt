@@ -42,7 +42,9 @@ internal class FakeWorkspace(
     var balances = mapOf("card" to "500", "cash" to "100.5")
     var rootCode = "\"EXPENSE_ROOT\""
     var categoryKind = "EXPENSE"
-    var anchors = mapOf("card" to listOf("n1" to "480"))
+
+    // With the feed these come to the balances above, as Core's own would.
+    var anchors = mapOf("card" to listOf("n1" to "570"), "cash" to listOf("n2" to "50.5"))
     var feed = listOf(operationJson("o1"), transferJson("t1", at = "2027-02-02T09:00:00+02:00"))
     var total = "600.5"
 
