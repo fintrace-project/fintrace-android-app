@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.melancholic.fintrace.core.domain.CategoryId
+import com.github.melancholic.fintrace.core.domain.RefusalReason
 import com.github.melancholic.fintrace.core.ui.ChoiceRow
 import com.github.melancholic.fintrace.core.ui.EntityIcon
 import com.github.melancholic.fintrace.core.ui.FintraceIcons
@@ -51,7 +52,10 @@ import com.github.melancholic.fintrace.core.ui.IconPicker
 import com.github.melancholic.fintrace.core.ui.ManageFooter
 import com.github.melancholic.fintrace.core.ui.NameCard
 import com.github.melancholic.fintrace.core.ui.OptionRow
+import com.github.melancholic.fintrace.core.ui.RefusalNote
 import com.github.melancholic.fintrace.core.ui.SharedButtons
+import com.github.melancholic.fintrace.core.ui.notRefusedText
+import com.github.melancholic.fintrace.core.ui.sendAgainText
 import com.github.melancholic.fintrace.feature.manage.resources.Res
 import com.github.melancholic.fintrace.feature.manage.resources.categories_loading
 import com.github.melancholic.fintrace.feature.manage.resources.category_add
@@ -67,6 +71,7 @@ import com.github.melancholic.fintrace.feature.manage.resources.category_closes_
 import com.github.melancholic.fintrace.feature.manage.resources.category_edit
 import com.github.melancholic.fintrace.feature.manage.resources.category_gone
 import com.github.melancholic.fintrace.feature.manage.resources.category_inside
+import com.github.melancholic.fintrace.feature.manage.resources.category_inside_none
 import com.github.melancholic.fintrace.feature.manage.resources.category_inside_note
 import com.github.melancholic.fintrace.feature.manage.resources.category_inside_unusable
 import com.github.melancholic.fintrace.feature.manage.resources.category_last_two
@@ -141,6 +146,7 @@ fun CategoryFormContent(state: CategoryFormState, actions: CategoryFormActions) 
         when (state) {
             CategoryFormState.Loading -> FormMessage(stringResource(Res.string.categories_loading))
             CategoryFormState.Gone -> FormMessage(stringResource(Res.string.category_gone))
+            CategoryFormState.Settled -> FormMessage(notRefusedText())
             CategoryFormState.Closed.Workspace -> FormMessage(stringResource(Res.string.category_read_only))
             is CategoryFormState.Closed.Archived -> FormMessage(stringResource(Res.string.category_archived, state.name))
             is CategoryFormState.Form -> Unit
@@ -180,10 +186,14 @@ private fun CategoryForm(state: CategoryFormState.Form, actions: CategoryFormAct
                 Box(Modifier.padding(bottom = 8.dp)) { FormNote(stringResource(Res.string.category_closes_import)) }
             }
             ManageFooter(
-                stringResource(if (state.editing) Res.string.category_save else Res.string.category_add),
+                when {
+                    state.reason != null -> sendAgainText()
+                    state.editing -> stringResource(Res.string.category_save)
+                    else -> stringResource(Res.string.category_add)
+                },
                 onMain = actions.save,
                 failed = state.failed,
-                onArchive = if (state.editing) {
+                onArchive = if (state.editing && state.reason == null) {
                     { open(Over.ARCHIVE) }
                 } else {
                     null
@@ -192,6 +202,7 @@ private fun CategoryForm(state: CategoryFormState.Form, actions: CategoryFormAct
             )
         },
     ) {
+        state.reason?.let { RefusalNote(it) }
         NameCard(
             state.id,
             state.name,
@@ -199,14 +210,20 @@ private fun CategoryForm(state: CategoryFormState.Form, actions: CategoryFormAct
             onName = actions.name,
             onIcon = { open(Over.ICON) },
             problem = state.problem,
-            autoFocus = !state.editing && state.name.isEmpty(),
+            // A refused name is there to be typed over.
+            autoFocus = (!state.editing && state.reason == null && state.name.isEmpty()) ||
+                state.reason == RefusalReason.WrongField(RefusalReason.Field.NAME),
         )
         OptionRow(
             stringResource(Res.string.category_inside),
-            if (state.parent.id == state.top) stringResource(Res.string.category_top_level) else state.parent.name,
+            when {
+                state.unchosen -> stringResource(Res.string.category_inside_none)
+                state.parent.id == state.top -> stringResource(Res.string.category_top_level)
+                else -> state.parent.name
+            },
             onClick = { open(Over.INSIDE) },
         )
-        if (state.parentUnusable) {
+        if (state.parentUnusable && !state.unchosen) {
             Text(
                 stringResource(Res.string.category_inside_unusable, state.parent.name),
                 Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -214,7 +231,7 @@ private fun CategoryForm(state: CategoryFormState.Form, actions: CategoryFormAct
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        if (state.editing) Subcategories(state, actions)
+        if (state.editing && state.reason == null) Subcategories(state, actions)
     }
     when (over) {
         Over.INSIDE -> InsideSheet(
@@ -282,7 +299,7 @@ private fun Picture(icon: DrawableResource, color: Color,) {
 // The content scrolls, the buttons stay in view.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Sheet(
+internal fun Sheet(
     onDismiss: () -> Unit,
     buttons: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
@@ -313,7 +330,7 @@ private fun InsideSheet(
     Target(
         stringResource(Res.string.category_top_level),
         picture = { Picture(FintraceIcons.list, MaterialTheme.colorScheme.surfaceVariant) },
-        chosen = state.parent.id == state.top,
+        chosen = !state.unchosen && state.parent.id == state.top,
         depth = 0,
         onClick = { onChoose(state.top) },
     )

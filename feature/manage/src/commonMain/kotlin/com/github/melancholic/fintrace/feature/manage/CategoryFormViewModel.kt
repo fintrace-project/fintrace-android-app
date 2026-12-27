@@ -7,14 +7,22 @@ import com.github.melancholic.fintrace.core.domain.Category
 import com.github.melancholic.fintrace.core.domain.CategoryContent
 import com.github.melancholic.fintrace.core.domain.CategoryId
 import com.github.melancholic.fintrace.core.domain.CategoryTree
+import com.github.melancholic.fintrace.core.domain.Kind
 import com.github.melancholic.fintrace.core.domain.Ledger
 import com.github.melancholic.fintrace.core.domain.NameProblem
 import com.github.melancholic.fintrace.core.domain.Outbox
+import com.github.melancholic.fintrace.core.domain.RefusalReason
 import com.github.melancholic.fintrace.core.domain.Workspace
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.core.domain.Write
+import com.github.melancholic.fintrace.core.domain.WriteId
+import com.github.melancholic.fintrace.core.domain.contextOf
+import com.github.melancholic.fintrace.core.domain.formWorkspace
 import com.github.melancholic.fintrace.core.domain.nameProblem
 import com.github.melancholic.fintrace.core.domain.newId
+import com.github.melancholic.fintrace.core.domain.refusalReason
+import com.github.melancholic.fintrace.core.domain.stillRefused
+import com.github.melancholic.fintrace.core.domain.subjectId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,10 +32,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
-// [id] is of the category to edit; a new one starts inside [parentId].
+// [id] is of the category to edit; a new one starts inside [parentId]. [refused] is a write to correct.
 data class CategoryRequest(
     val id: String? = null,
     val parentId: String? = null,
+    val refused: Long? = null,
 )
 
 sealed interface CategoryFormState {
@@ -35,6 +44,9 @@ sealed interface CategoryFormState {
 
     // Refused or gone since its row was drawn.
     data object Gone : CategoryFormState
+
+    // Sent or discarded since it was listed as refused.
+    data object Settled : CategoryFormState
 
     sealed interface Closed : CategoryFormState {
         data object Workspace : Closed
@@ -59,6 +71,8 @@ sealed interface CategoryFormState {
         val problem: NameProblem?,
         val failed: Boolean = false,
         val parentUnusable: Boolean = false, // archived or moved since it was picked: another has to be
+        val reason: RefusalReason? = null, // of the refused write being corrected
+        val unchosen: Boolean = false, // the refused write's parent cannot be used: none is picked
     ) : CategoryFormState
 }
 
@@ -87,40 +101,66 @@ class CategoryFormViewModel(
     // Of the form, not the one open when the write happens.
     private var workspaceId: WorkspaceId? = null
 
-    private val editing = request.id != null
+    private var editing = request.id != null
+    private val writeId = request.refused?.let(::WriteId)
+    private var reason: RefusalReason? = null
+    private var kind: Kind? = null // of a refused write, whose parent may be gone
+    private val prefix = if (writeId == null) CategoryDraft.DRAFT else CategoryDraft.CORRECT
 
     init {
         viewModelScope.launch { fill() }
     }
 
     private suspend fun fill() {
-        val workspace = ledger.openWorkspace().filterNotNull().first()
+        val refused = writeId?.let { outbox.refused(it) }
+        val create = refused?.write as? Write.CreateCategory
+        val revise = refused?.write as? Write.ReviseCategory
+        if (writeId != null && create == null && revise == null) {
+            mutableState.value = CategoryFormState.Settled
+            return
+        }
+        if (writeId != null) editing = revise != null
+        val workspace = ledger.formWorkspace(refused).first()
         workspaceId = workspace.id
         val tree = ledger.categories(workspace.id).first()
-        val restored = CategoryDraft.restore(saved)
+        // Another write's draft is not this form's.
+        val restored = CategoryDraft.restore(saved, prefix)?.takeIf { writeId == null || it.id == refused?.write?.subjectId }
         // Saved just before the app was killed.
         if (restored != null && !editing && tree[CategoryId(restored.id)] != null) {
             mutableDone.value = true
             return
         }
-        val filled = restored ?: newDraft(tree)
+        if (refused != null) {
+            reason = refusalReason(refused.write, refused.refusal, ledger.contextOf(refused))
+            kind = create?.kind ?: revise?.let { tree[it.id]?.kind }
+        }
+        val filled = restored ?: when {
+            create != null -> correction(create.id, create.content)
+            revise != null -> correction(revise.id, revise.content).takeIf { tree[revise.id] != null }
+            else -> newDraft(tree)
+        }
         if (filled == null) {
             mutableState.value = CategoryFormState.Gone
             return
         }
-        original = if (editing) CategoryDraft.restore(saved, CategoryDraft.ORIGINAL) ?: filled else null
+        original = if (editing) CategoryDraft.restore(saved, CategoryDraft.ORIGINAL)?.takeIf { it.id == filled.id } ?: filled else null
         original?.save(saved, CategoryDraft.ORIGINAL)
-        filled.save(saved)
+        filled.save(saved, prefix)
         draft.value = filled
-        combine(
-            ledger.openWorkspace().filterNotNull(),
+        val form = combine(
+            ledger.formWorkspace(refused),
             ledger.categories(workspace.id),
             draft.filterNotNull(),
             tried,
             failed,
             ::stateOf,
-        ).collect { if (!writing) mutableState.value = it }
+        )
+        combine(form, outbox.stillRefused(writeId)) { state, listed -> if (listed) state else CategoryFormState.Settled }
+            .collect { if (!writing) mutableState.value = it }
     }
+
+    private fun correction(id: CategoryId, content: CategoryContent) =
+        CategoryDraft(id.value, content.parentId.value, content.name, content.icon)
 
     private fun newDraft(tree: CategoryTree): CategoryDraft? {
         if (!editing) {
@@ -143,9 +183,9 @@ class CategoryFormViewModel(
         val category = tree[id]
         if (editing && category == null) return CategoryFormState.Gone
         if (category?.archived == true) return CategoryFormState.Closed.Archived(category.name)
-        val parent = tree[CategoryId(draft.parent)] ?: return CategoryFormState.Gone
-
-        val kind = parent.kind
+        val picked = tree[CategoryId(draft.parent)]
+        val kind = this.kind ?: picked?.kind ?: return CategoryFormState.Gone
+        if (picked == null && writeId == null) return CategoryFormState.Gone
         val rows = tree.rows(kind)
         val targets = if (editing) {
             val allowed = tree.moveTargets(id).mapTo(mutableSetOf()) { it.id }
@@ -155,6 +195,11 @@ class CategoryFormViewModel(
         }
         val problem = nameProblem(draft.name.trim())
         val top = tree.root(kind).id
+        val usable = picked != null && picked.kind == kind && !picked.archived &&
+            (picked.id == top || targets.any { it.category.id == picked.id })
+        // A correction leaves what cannot be used unchosen; an ordinary form names it.
+        val unchosen = !usable && writeId != null
+        val parent = if (unchosen) tree.root(kind) else checkNotNull(picked)
         return CategoryFormState.Form(
             id = draft.id,
             editing = editing,
@@ -172,10 +217,12 @@ class CategoryFormViewModel(
                 emptyList()
             },
             savedName = category?.name.orEmpty(),
-            closesImport = !editing && workspace.firstWriteClosesImport,
+            closesImport = !editing && writeId == null && workspace.firstWriteClosesImport,
             problem = problem.takeIf { tried || it != NameProblem.REQUIRED },
             failed = failed,
-            parentUnusable = parent.archived || (parent.id != top && targets.none { it.category.id == parent.id }),
+            parentUnusable = !usable,
+            reason = reason,
+            unchosen = unchosen,
         )
     }
 
@@ -187,7 +234,7 @@ class CategoryFormViewModel(
 
     private fun change(edit: (CategoryDraft) -> CategoryDraft) {
         val next = edit(draft.value ?: return)
-        next.save(saved)
+        next.save(saved, prefix)
         draft.value = next
     }
 
@@ -204,7 +251,20 @@ class CategoryFormViewModel(
         val content = CategoryContent(CategoryId(draft.parent), name, draft.icon)
         once {
             val before = original
-            if (before == null) {
+            if (writeId != null) {
+                val write = if (before == null) {
+                    Write.CreateCategory(id, form.parent.kind, content)
+                } else {
+                    Write.ReviseCategory(id, content)
+                }
+                // Sent or discarded meanwhile: sending it again would make it twice.
+                if (outbox.refused(writeId) == null) {
+                    writing = false
+                    mutableState.value = CategoryFormState.Settled
+                    return@once
+                }
+                outbox.correct(writeId, write)
+            } else if (before == null) {
                 submit(Write.CreateCategory(id, form.parent.kind, content))
             } else if (content != CategoryContent(CategoryId(before.parent), before.name, before.icon) && isLive(id)) {
                 submit(Write.ReviseCategory(id, content))
@@ -215,7 +275,7 @@ class CategoryFormViewModel(
 
     fun archive() {
         val id = CategoryId(draft.value?.id ?: return)
-        if (!editing) return
+        if (!editing || writeId != null) return
         once {
             // Gone or archived already: there is nothing to do.
             if (isLive(id)) submit(Write.ArchiveCategory(id))
