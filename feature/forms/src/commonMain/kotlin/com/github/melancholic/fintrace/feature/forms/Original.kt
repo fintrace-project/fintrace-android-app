@@ -46,6 +46,14 @@ internal class Original(
 
         private fun leg(leg: Transfer.Leg) = TransferContent.Leg(leg.account.id, leg.amount)
 
+        // A refused write as the change it amounts to; null for one that is not of an entry.
+        fun of(write: Write): Original? = when (write) {
+            is Write.CreateOperation -> Write.ReviseOperation(write.id, write.content)
+            is Write.CreateTransfer -> Write.ReviseTransfer(write.id, write.content)
+            is Write.ReviseOperation, is Write.ReviseTransfer -> write
+            else -> null
+        }?.let(::Original)
+
         fun restore(state: SavedStateHandle): Original? = try {
             state.get<String>(KEY)?.let { Original(Json.decodeFromString(Write.serializer(), it)) }
         } catch (_: SerializationException) {

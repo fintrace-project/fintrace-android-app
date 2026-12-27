@@ -18,13 +18,22 @@ import com.github.melancholic.fintrace.core.domain.OperationContent
 import com.github.melancholic.fintrace.core.domain.OperationId
 import com.github.melancholic.fintrace.core.domain.Outbox
 import com.github.melancholic.fintrace.core.domain.PhoneClock
+import com.github.melancholic.fintrace.core.domain.RefusalReason
+import com.github.melancholic.fintrace.core.domain.RefusedWrite
 import com.github.melancholic.fintrace.core.domain.Transfer
 import com.github.melancholic.fintrace.core.domain.TransferContent
 import com.github.melancholic.fintrace.core.domain.TransferId
 import com.github.melancholic.fintrace.core.domain.Workspace
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.core.domain.Write
+import com.github.melancholic.fintrace.core.domain.WriteId
+import com.github.melancholic.fintrace.core.domain.contextOf
+import com.github.melancholic.fintrace.core.domain.formWorkspace
+import com.github.melancholic.fintrace.core.domain.makes
 import com.github.melancholic.fintrace.core.domain.newId
+import com.github.melancholic.fintrace.core.domain.refusalReason
+import com.github.melancholic.fintrace.core.domain.stillRefused
+import com.github.melancholic.fintrace.core.domain.subjectId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -72,22 +81,40 @@ class EntryViewModel(
     // Of the form, not the one open when the write happens.
     private var workspaceId: WorkspaceId? = null
 
+    private val correcting = request.mode == EntryMode.CORRECT
+    private val writeId = request.id?.takeIf { correcting }?.let { WriteId(it.toLong()) }
+    private var refused: RefusedWrite? = null
+    private var reason: RefusalReason? = null
+
+    // The entry a refused change is of: it may stay on what is archived now, each account on its own side.
+    private var current: FeedItem? = null
+
+    // The archived ones too: an unchosen account's currency is still known.
+    private var allAccounts: List<Account> = emptyList()
+
     init {
         viewModelScope.launch { fill() }
     }
 
     private suspend fun fill() {
-        val workspace = ledger.openWorkspace().filterNotNull().first()
+        refused = writeId?.let { outbox.refused(it) }
+        if (correcting && refused == null) {
+            mutableState.value = EntryState.Settled
+            return
+        }
+        val workspace = ledger.formWorkspace(refused).first()
         workspaceId = workspace.id
-        val restored = Draft.restore(saved)
+        // Another write's draft is not this form's.
+        val restored = Draft.restore(saved, correcting)?.takeIf { !correcting || it.id == refused?.write?.subjectId }
         val mode = restored?.mode ?: request.mode
         // Saved just before the app was killed.
-        if (restored != null && mode != EntryMode.EDIT && isThere(restored.id)) {
+        if (restored != null && mode != EntryMode.EDIT && !correcting && isThere(restored.id)) {
             mutableDone.value = true
             return
         }
-        val source = if (request.id != null && (restored == null || mode == EntryMode.EDIT)) read(request.id) else null
-        if (source == null && request.id != null && (restored == null || mode == EntryMode.EDIT)) {
+        val id = request.id?.takeUnless { correcting }
+        val source = if (id != null && (restored == null || mode == EntryMode.EDIT)) read(id) else null
+        if (source == null && id != null && (restored == null || mode == EntryMode.EDIT)) {
             mutableState.value = EntryState.Gone
             return
         }
@@ -96,22 +123,70 @@ class EntryViewModel(
         }
         val accounts = ledger.accounts(workspace.id).first()
         val categories = ledger.categories(workspace.id).first()
-        draft.value = restored ?: newDraft(accounts, categories, source)
+        val corrected = refused
+        if (corrected != null) {
+            val context = ledger.contextOf(corrected)
+            original = Original.of(corrected.write)
+            // Another kind of write, or a change of what is not here any more.
+            if (original == null || !context.thingThere) {
+                mutableState.value = EntryState.Gone
+                return
+            }
+            reason = refusalReason(corrected.write, corrected.refusal, context)
+            current = context.current
+        }
+        draft.value = restored ?: corrected?.let { correction(it.write) } ?: newDraft(accounts, categories, source)
         val form = combine(
-            ledger.openWorkspace().filterNotNull(),
+            ledger.formWorkspace(refused),
             ledger.accounts(workspace.id),
             ledger.categories(workspace.id),
             draft.filterNotNull(),
             combine(clock.today, todayChecks) { _, _ -> clock.now().day },
             ::stateOf,
         )
-        combine(form, failed, gone) { state, failed, gone ->
+        combine(form, failed, gone, outbox.stillRefused(writeId)) { state, failed, gone, listed ->
             when {
                 gone -> EntryState.Gone
+
+                // Its own send takes it off the list too.
+                !listed && !writing -> EntryState.Settled
+
                 state is EntryState.Form -> state.copy(failed = failed)
+
                 else -> state
             }
         }.collect { mutableState.value = it }
+    }
+
+    // As the refused write says it: what cannot be used now is left unchosen by the form.
+    private fun correction(write: Write): Draft {
+        val kept = checkNotNull(original)
+        val operation = (kept.write as? Write.ReviseOperation)?.content
+        val transfer = kept.transfer
+        val draft = if (operation != null) {
+            Draft(
+                id = (kept.write as Write.ReviseOperation).id.value,
+                mode = EntryMode.CORRECT,
+                type = operation.kind.type,
+                amount = AmountText.of(operation.amount).text,
+                account = operation.accountId.value,
+                category = operation.categoryId.value,
+                comment = operation.comment.orEmpty(),
+            )
+        } else {
+            checkNotNull(transfer)
+            Draft(
+                id = (kept.write as Write.ReviseTransfer).id.value,
+                mode = EntryMode.CORRECT,
+                type = EntryType.TRANSFER,
+                amount = AmountText.of(transfer.source.amount).text,
+                arrival = AmountText.of(transfer.target.amount).text,
+                account = transfer.source.accountId.value,
+                target = transfer.target.accountId.value,
+                comment = transfer.comment.orEmpty(),
+            )
+        }
+        return draft.copy(date = "").also { it.save(saved) }
     }
 
     private suspend fun isThere(id: String) = ledger.operation(OperationId(id)) != null || ledger.transfer(TransferId(id)) != null
@@ -188,18 +263,25 @@ class EntryViewModel(
         today: LocalDate,
     ): EntryState {
         if (!workspace.writable) return EntryState.Closed.Workspace
+        allAccounts = accounts
         val editing = draft.mode == EntryMode.EDIT
         val closed = original?.takeIf { editing }?.accounts.orEmpty()
             .firstNotNullOfOrNull { id -> accounts.find { it.id == id && it.archived } }
         if (closed != null) return EntryState.Closed.ArchivedAccount(closed.name)
         val live = accounts.filterNot { it.archived }
-        if (live.isEmpty()) return EntryState.Closed.NoAccount
+        val operation = current as? Operation
+        val transfer = current as? Transfer
+        fun usable(own: AccountId?) = accounts.filter { !it.archived || it.id == own }
+        val sources = usable(operation?.account?.id ?: transfer?.source?.account?.id)
+        val targets = usable(transfer?.target?.account?.id)
+        if (sources.isEmpty()) return EntryState.Closed.NoAccount
 
-        val account = live.find { it.id.value == draft.account }
-        val target = live.find { it.id.value == draft.target }
+        val account = sources.find { it.id.value == draft.account }
+        val target = targets.find { it.id.value == draft.target }
         val kind = draft.type.kind
+        val own = operation?.category?.id?.let { categories[it] }?.takeIf { it.kind == kind }
         val category = draft.category?.let { categories[CategoryId(it)] }
-            ?.takeIf { it.kind == kind && !it.archived && it.parentId != null }
+            ?.takeIf { it.kind == kind && (!it.archived || it == own) && it.parentId != null }
         val two = draft.type == EntryType.TRANSFER &&
             account != null && target != null &&
             (account.currency != target.currency || split(account.id, target.id))
@@ -214,37 +296,53 @@ class EntryViewModel(
         return EntryState.Form(
             type = draft.type,
             types = when {
-                editing && original?.transfer != null -> listOf(EntryType.TRANSFER)
-                editing || live.size < 2 -> listOf(EntryType.EXPENSE, EntryType.INCOME)
+                (editing || correcting) && original?.transfer != null -> listOf(EntryType.TRANSFER)
+                editing || correcting || live.size < 2 -> listOf(EntryType.EXPENSE, EntryType.INCOME)
                 else -> EntryType.entries
             },
             editing = editing,
             amount = draft.amount,
             arrival = draft.arrival,
-            accounts = live,
+            accounts = sources,
+            targets = targets,
             account = account,
             target = target,
             twoAmounts = two,
             categories = categories,
             category = category,
-            tiles = kind?.let { recentTiles(categories, it, category) }.orEmpty(),
+            tiles = kind?.let { recentTiles(categories, it, category) }.orEmpty().let { tiles ->
+                // Archived, it is in no list: a tile keeps the way back to it.
+                if (own?.archived == true && own !in tiles) tiles + own else tiles
+            },
             comment = draft.comment,
             day = date?.date,
             time = date?.time,
             today = today,
             planned = date != null && date.date > today,
-            closesImport = !editing && workspace.firstWriteClosesImport,
+            closesImport = !editing && !correcting && workspace.firstWriteClosesImport,
             ready = ready,
             refills = refills,
+            reason = reason,
+            currency = accounts.find { it.id.value == draft.account }?.currency,
         )
     }
 
     // A transfer of one currency whose two sides differ keeps both figures while its accounts stay.
+    // A correction of one currency keeps them whatever the accounts: neither figure may be lost unseen.
     private fun split(account: AccountId, target: AccountId): Boolean {
         val edited = original?.transfer ?: return false
         return edited.source.amount != edited.target.amount &&
-            setOf(edited.source.accountId, edited.target.accountId) == setOf(account, target)
+            (setOf(edited.source.accountId, edited.target.accountId) == setOf(account, target) || (correcting && oneCurrency(edited)))
     }
+
+    // Not known to be two, where the phone does not hold an account.
+    private fun oneCurrency(content: TransferContent): Boolean {
+        val from = currencyOf(content.source.accountId.value)
+        val to = currencyOf(content.target.accountId.value)
+        return from == null || to == null || from == to
+    }
+
+    private fun currencyOf(id: String?) = allAccounts.find { it.id.value == id }?.currency
 
     private fun dateOf(draft: Draft): LocalDateTime? = when (draft.date) {
         NOW -> null
@@ -288,15 +386,23 @@ class EntryViewModel(
     // Each figure stays with its account.
     private fun Draft.swapped(): Draft {
         val turned = copy(account = target, target = account)
-        if (form()?.twoAmounts != true) return turned
+        // From the draft: with a side left unchosen the form shows one figure of the two.
+        if (!twoFigures()) return turned
         refills++
         return turned.copy(amount = arrival, arrival = amount)
     }
 
+    private fun Draft.twoFigures(): Boolean {
+        if (type != EntryType.TRANSFER || arrival.isEmpty()) return false
+        val from = currencyOf(account)
+        val to = currencyOf(target)
+        // An account the phone does not hold may be of any currency: its figure stays with it.
+        return from == null || to == null || from != to || split(AccountId(account.orEmpty()), AccountId(target.orEmpty()))
+    }
+
     // The arriving figure is dropped when it would now be read in, or against, another currency.
     private fun Draft.moved(account: String?, target: String?): Draft {
-        fun currency(id: String?) = form()?.accounts?.find { it.id.value == id }?.currency
-        val kept = currency(account) == currency(this.account) && currency(target) == currency(this.target)
+        val kept = currencyOf(account) == currencyOf(this.account) && currencyOf(target) == currencyOf(this.target)
         if (!kept) refills++
         return copy(account = account, target = target, arrival = if (kept) arrival else "")
     }
@@ -349,12 +455,20 @@ class EntryViewModel(
         val form = form()?.takeIf { it.ready } ?: return
         val write = writeOf(draft, form)
         once {
-            val edited = original
+            val edited = original.takeUnless { correcting }
             if (edited != null && read(draft.id) == null) {
                 gone.value = true
                 return@once
             }
-            if (write != edited?.write) {
+            if (writeId != null) {
+                // Sent or discarded meanwhile: sending it again would make it twice.
+                if (outbox.refused(writeId) == null) {
+                    writing = false
+                    mutableState.value = EntryState.Settled
+                    return@once
+                }
+                outbox.correct(writeId, write)
+            } else if (write != edited?.write) {
                 submit(write)
                 if (edited != null) Original(write).save(saved)
             }
@@ -399,7 +513,8 @@ class EntryViewModel(
         val amount = checkNotNull(AmountText(draft.amount).amount)
         val at = at(draft)
         val comment = draft.comment.takeIf { it == original?.comment } ?: draft.comment.trim().ifEmpty { null }
-        val editing = draft.mode == EntryMode.EDIT
+        // The write's kind stays: a refused change is sent as a change.
+        val editing = draft.mode == EntryMode.EDIT || refused?.write?.makes == false
         val kind = draft.type.kind
         return if (kind != null) {
             val id = OperationId(draft.id)

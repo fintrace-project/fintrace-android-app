@@ -66,9 +66,13 @@ import com.github.melancholic.fintrace.core.ui.FintraceIcons
 import com.github.melancholic.fintrace.core.ui.FormMessage
 import com.github.melancholic.fintrace.core.ui.FormScaffold
 import com.github.melancholic.fintrace.core.ui.Pill
+import com.github.melancholic.fintrace.core.ui.RefusalNote
 import com.github.melancholic.fintrace.core.ui.dayHeading
 import com.github.melancholic.fintrace.core.ui.formatTime
+import com.github.melancholic.fintrace.core.ui.notRefusedText
+import com.github.melancholic.fintrace.core.ui.sendAgainText
 import com.github.melancholic.fintrace.core.ui.shortDay
+import com.github.melancholic.fintrace.core.ui.timeOnSendAgainText
 import com.github.melancholic.fintrace.feature.forms.resources.Res
 import com.github.melancholic.fintrace.feature.forms.resources.entry_account
 import com.github.melancholic.fintrace.feature.forms.resources.entry_add_expense
@@ -190,6 +194,7 @@ fun EntryContent(state: EntryState, actions: EntryActions) {
         when (state) {
             EntryState.Loading -> FormMessage(stringResource(Res.string.entry_loading))
             EntryState.Gone -> FormMessage(stringResource(Res.string.entry_gone))
+            EntryState.Settled -> FormMessage(notRefusedText())
             EntryState.Closed.Workspace -> FormMessage(stringResource(Res.string.entry_read_only_workspace))
             is EntryState.Closed.ArchivedAccount -> FormMessage(stringResource(Res.string.entry_read_only_account, state.name))
             EntryState.Closed.NoAccount -> FormMessage(stringResource(Res.string.entry_no_account))
@@ -231,6 +236,7 @@ private fun EntryForm(state: EntryState.Form, actions: EntryActions) {
             })
         },
     ) {
+        state.reason?.let { RefusalNote(it) }
         key(state.refills) { Amounts(state, actions) }
         if (state.type == EntryType.TRANSFER) {
             Sides(state, onFrom = { open(Sheet.ACCOUNT) }, onTo = { open(Sheet.TARGET) }, onSwap = actions.swap)
@@ -271,7 +277,7 @@ private fun EntryForm(state: EntryState.Form, actions: EntryActions) {
                         else -> Res.string.entry_to
                     },
                 ),
-                accounts = state.accounts,
+                accounts = if (from) state.accounts else state.targets,
                 chosen = if (from) state.account?.id else state.target?.id,
                 onChoose = {
                     if (from) actions.account(it) else actions.target(it)
@@ -299,7 +305,11 @@ private fun EntryForm(state: EntryState.Form, actions: EntryActions) {
             today = state.today,
             time = state.time ?: actions.clockTime(),
             timeText = state.time?.let { formatTime(LocalDateTime(state.today, it)) }
-                ?: stringResource(if (state.editing) Res.string.entry_time_on_save else Res.string.entry_time_on_add),
+                ?: when {
+                    state.reason != null -> timeOnSendAgainText()
+                    state.editing -> stringResource(Res.string.entry_time_on_save)
+                    else -> stringResource(Res.string.entry_time_on_add)
+                },
             hint = stringResource(Res.string.entry_date_hint),
             onNow = {
                 actions.now()
@@ -376,7 +386,7 @@ private fun Amounts(state: EntryState.Form, actions: EntryActions) {
     AmountField(
         state.amount,
         actions.amount,
-        currency = account?.currency ?: state.accounts.first().currency,
+        currency = account?.currency ?: state.currency.orEmpty(),
         label = if (two) stringResource(Res.string.entry_leaves, account.name) else stringResource(Res.string.entry_amount),
         sign = when (state.type) {
             EntryType.EXPENSE -> "−"
@@ -385,7 +395,7 @@ private fun Amounts(state: EntryState.Form, actions: EntryActions) {
         },
         caption = if (two) stringResource(Res.string.entry_leaves, account.name) else null,
         // A new entry starts at its figure.
-        autoFocus = !state.editing && state.amount.isEmpty(),
+        autoFocus = !state.editing && state.reason == null && state.amount.isEmpty(),
     )
     if (two) {
         val arrives = stringResource(Res.string.entry_arrives, target.name)
@@ -526,7 +536,7 @@ private fun Footer(
 ) {
     if (!state.editing) {
         ActionButton(
-            stringResource(addLabel(state)),
+            if (state.reason != null) sendAgainText() else stringResource(addLabel(state)),
             actions.save,
             Modifier.fillMaxWidth(),
             enabled = state.ready,

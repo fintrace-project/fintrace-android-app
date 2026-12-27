@@ -1,6 +1,7 @@
 package com.github.melancholic.fintrace.feature.forms
 
 import com.github.melancholic.fintrace.core.domain.AccountId
+import com.github.melancholic.fintrace.core.domain.WriteId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,7 +21,9 @@ val formsModule: Module = module {
         EntryViewModel(params.get(), get(), get(), get(), get(), get<FormsScope>().scope)
     }
     viewModel { params ->
-        BalanceViewModel(AccountId(params.get()), get(), get(), get(), get(), get<FormsScope>().scope)
+        val (account, refused) = params.values.map { it as String }
+        val correcting = refused.toLongOrNull()?.let(::WriteId)
+        BalanceViewModel(AccountId(account), get(), get(), get(), get(), get<FormsScope>().scope, correcting)
     }
     viewModel { params ->
         BookViewModel(params.get(), get(), get(), get(), get(), get<FormsScope>().scope)
