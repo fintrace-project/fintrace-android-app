@@ -18,8 +18,9 @@ internal fun LocalDatabase.workspace(
     status: String = "ACTIVE",
     balancesDay: String? = "2027-02-03",
     gone: Long = 0,
+    touchedAt: String? = null,
 ) = workspaceQueries.insertRow(
-    Workspace(id, position, "Personal $id", status, "EUR", 1, null, 1, null, balancesDay, 7_000_000, gone),
+    Workspace(id, position, "Personal $id", status, "EUR", 1, touchedAt, 1, null, balancesDay, 7_000_000, gone),
 )
 
 internal fun LocalDatabase.account(

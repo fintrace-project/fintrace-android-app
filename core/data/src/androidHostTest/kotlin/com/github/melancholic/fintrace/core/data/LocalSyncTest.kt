@@ -1,8 +1,10 @@
 package com.github.melancholic.fintrace.core.data
 
 import com.github.melancholic.fintrace.core.data.db.Queued_write
+import com.github.melancholic.fintrace.core.domain.SessionState
 import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.domain.SyncState
+import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +70,89 @@ class LocalSyncTest {
         answer.complete(Unit)
         await { it.activity == SyncState.Activity.IDLE && it.lastPassAt != null }
         Unit
+    }
+
+    @Test
+    fun `a pass says how far it is, and nothing once it is over`() = runBlocking {
+        val answer = CompletableDeferred<Unit>()
+        phone.core.instead = { _, request ->
+            if (request.url.encodedPath.endsWith("/feed")) answer.await()
+            null
+        }
+
+        sync.request()
+
+        await { it.pulled == SyncState.Progress(0, 1, WorkspaceId("w1")) }
+        answer.complete(Unit)
+        assertNull(await { it.activity == SyncState.Activity.IDLE }.pulled)
+    }
+
+    @Test
+    fun `a pass that fails or is cancelled says nothing of how far it got`() = runBlocking {
+        phone.core.instead = { _, request ->
+            if (request.url.encodedPath.endsWith("/feed")) throw IOException("no network")
+            null
+        }
+        assertNull(sync.run().pulled)
+
+        val asked = CompletableDeferred<Unit>()
+        phone.core.instead = { _, request ->
+            if (request.url.encodedPath.endsWith("/feed")) {
+                asked.complete(Unit)
+                awaitCancellation()
+            }
+            null
+        }
+        val pass = launch(Dispatchers.Default) { sync.run() }
+        asked.await()
+        phone.core.instead = { _, _ -> throw IOException("no network") }
+        pass.cancelAndJoin()
+
+        assertNull(await { it.activity == SyncState.Activity.IDLE }.pulled)
+    }
+
+    // The state once a pass says how far it is, held there by its feed.
+    private suspend fun midPull(): SyncState {
+        val answer = CompletableDeferred<Unit>()
+        phone.core.instead = { _, request ->
+            if (request.url.encodedPath.endsWith("/feed")) answer.await()
+            null
+        }
+        sync.request()
+        return await { it.pulled != null }.also { answer.complete(Unit) }
+    }
+
+    @Test
+    fun `a sign-in renewed is no longer asked for while the pull runs`() = runBlocking {
+        phone.tokens.token = null
+        assertEquals(Stopped.SignInNeeded, sync.run().stopped)
+        phone.tokens.token = "token-3"
+
+        assertNull(midPull().stopped)
+    }
+
+    @Test
+    fun `nor after a sign-out during a pull and a sign-in of the same user`() = runBlocking {
+        phone.core.instead = { _, request ->
+            if (request.url.encodedPath.endsWith("/feed")) {
+                phone.store.erase()
+                phone.session.state.value = SessionState.SignedOut
+            }
+            null
+        }
+        sync.run()
+        phone.session.state.value = signedIn(USER)
+
+        assertNull(midPull().stopped)
+    }
+
+    @Test
+    fun `what the pull running cannot have settled is still said during it`() = runBlocking {
+        phone.core.workspaces += FakeWorkspace("w2", status = "FROZEN")
+        assertEquals(Stopped.AppOutdated, sync.run().stopped)
+        phone.core.workspace().version++
+
+        assertEquals(Stopped.AppOutdated, midPull().stopped)
     }
 
     @Test

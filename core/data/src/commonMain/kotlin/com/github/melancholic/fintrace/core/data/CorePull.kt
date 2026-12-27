@@ -22,6 +22,8 @@ import com.github.melancholic.fintrace.core.domain.PhoneClock
 import com.github.melancholic.fintrace.core.domain.Session
 import com.github.melancholic.fintrace.core.domain.SessionState
 import com.github.melancholic.fintrace.core.domain.Stopped
+import com.github.melancholic.fintrace.core.domain.SyncState
+import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
@@ -111,9 +113,9 @@ internal class CorePull(
     private var stage = ""
 
     // Why the pass did not finish; null when it did.
-    suspend fun pass(): Stopped? = try {
+    suspend fun pass(report: (SyncState.Progress) -> Unit = {}): Stopped? = try {
         stage = "start"
-        signedInPass()
+        signedInPass(report)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -135,7 +137,7 @@ internal class CorePull(
         }
     }
 
-    private suspend fun signedInPass(): Stopped? {
+    private suspend fun signedInPass(report: (SyncState.Progress) -> Unit): Stopped? {
         session.state.first { it != SessionState.Starting }
         val file = store.current() ?: return Stopped.SignInNeeded
         val settings = connection.settings.value
@@ -145,7 +147,7 @@ internal class CorePull(
         ).toMap()
         var sent: String? = null
         return CoreClient(settings.baseUrl, engine, access, token = { token(file).also { sent = it } }).use { client ->
-            Pass(file, client) { sent?.let { tokens.refused(it) } }.run()
+            Pass(file, client) { sent?.let { tokens.refused(it) } }.run(report)
         }
     }
 
@@ -199,7 +201,7 @@ internal class CorePull(
             return reading { read(response.body()) }
         }
 
-        suspend fun run(): Stopped? {
+        suspend fun run(report: (SyncState.Progress) -> Unit): Stopped? {
             val user = ask({ users.getCurrentProfile() }) { it.id }
             if (user != file.userId || !own()) return Stopped.AnotherUser
 
@@ -211,11 +213,17 @@ internal class CorePull(
             file.write { keepList(listed) }
 
             var failed: Stopped? = Stopped.AppOutdated.takeIf { listed.any { it is ListedWorkspace.Unreadable } }
-            val kept = file.read { workspaceQueries.listed().executeAsList() }.associateBy { it.id }
-            for (workspace in listed.filterIsInstance<ListedWorkspace.Readable>().map { it.workspace }) {
-                if (workspace.status == WorkspaceStatus.IMPORTING) continue
+            val waiting = needingWork(listed)
+            val of = waiting.size
+            while (waiting.isNotEmpty()) {
+                // Asked each time: one opened during the pass comes next.
+                val open = file.read { ownerQueries.read().executeAsOneOrNull()?.open_workspace_id }
+                val next = waiting.firstOrNull { it.first.id == open } ?: waiting.first()
+                waiting.remove(next)
+                val (workspace, row) = next
+                report(SyncState.Progress(of - waiting.size - 1, of, WorkspaceId(workspace.id)))
                 try {
-                    bring(workspace, kept.getValue(workspace.id))
+                    bring(workspace, row)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -229,6 +237,22 @@ internal class CorePull(
             return failed
         }
 
+        // What this pass asks Core for, by recent use.
+        private suspend fun needingWork(listed: List<ListedWorkspace>): MutableList<Pair<WorkspaceResponse, Workspace>> {
+            val answered = listed.filterIsInstance<ListedWorkspace.Readable>()
+                .map { it.workspace }
+                .filterNot { it.status == WorkspaceStatus.IMPORTING }
+                .associateBy { it.id }
+            return file.read { workspaceQueries.listed().executeAsList() }
+                .sortedWith(byRecentUse)
+                .mapNotNull { row -> answered[row.id]?.let { it to row } }
+                .filter { (_, row) -> row.changed() || row.balances_day != today }
+                .toMutableList()
+        }
+
+        // The pair is the list's, read before the pull: a write landing during it brings another.
+        private fun Workspace.changed() = pulled_version == null || pulled_version != version || pulled_touched_at != touched_at
+
         private suspend fun own(): Boolean = file.write {
             val owner = ownerQueries.read().executeAsOneOrNull()
             if (owner == null) ownerQueries.insertRow(Owner(1, file.userId, null))
@@ -236,13 +260,9 @@ internal class CorePull(
         }
 
         private suspend fun bring(workspace: WorkspaceResponse, row: Workspace) {
-            // The pair is the list's, read before the pull: a write landing during it brings another.
-            val stale = row.pulled_version == null ||
-                row.pulled_version != row.version ||
-                row.pulled_touched_at != row.touched_at
-            if (stale) {
+            if (row.changed()) {
                 keep(row, fetch(workspace))
-            } else if (row.balances_day != today) {
+            } else {
                 refresh(row, workspace)
             }
         }

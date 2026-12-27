@@ -7,7 +7,9 @@ import com.github.melancholic.fintrace.core.domain.Balance
 import com.github.melancholic.fintrace.core.domain.Money
 import com.github.melancholic.fintrace.core.domain.Operation
 import com.github.melancholic.fintrace.core.domain.Stopped
+import com.github.melancholic.fintrace.core.domain.SyncState
 import com.github.melancholic.fintrace.core.domain.Transfer
+import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.core.domain.WorkspaceStatus
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -15,6 +17,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import java.io.IOException
 import kotlin.test.AfterTest
@@ -327,6 +330,68 @@ class CorePullTest {
         assertEquals(EVERY_PASS, core.requests.size)
         assertEquals(WorkspaceStatus.IMPORTING, phone.workspaces().single().status)
         assertNull(phone.workspaces().single().pulledAt)
+    }
+
+    private fun listOfThree() {
+        core.workspaces.clear()
+        // The newest is the second here: as text its time sorts before the first's.
+        core.workspaces += FakeWorkspace("w1", touchedAt = "2027-02-03T10:00:00+05:00")
+        core.workspaces += FakeWorkspace("w2", touchedAt = "2027-02-03T09:00:00Z")
+        core.workspaces += FakeWorkspace("w3")
+    }
+
+    private fun pulled() = core.paths.filter { it.endsWith("/feed") }.map { it.split("/")[1] }
+
+    private fun reports(): List<SyncState.Progress> = buildList { runBlocking { phone.pull.pass { add(it) } } }
+
+    @Test
+    fun `workspaces are pulled by recent use, those never touched last`() {
+        listOfThree()
+        core.workspaces.add(0, FakeWorkspace("w0"))
+
+        assertNull(phone.pass())
+
+        assertEquals(listOf("w2", "w1", "w0", "w3"), pulled())
+    }
+
+    @Test
+    fun `the open workspace is pulled first, and one opened during the pass comes next`() {
+        listOfThree()
+        phone.pass()
+        runBlocking { phone.ledger.open(WorkspaceId("w3")) }
+        core.workspaces.forEach { it.version++ }
+        core.requests.clear()
+        core.instead = { _, request ->
+            if (request.url.encodedPath.endsWith("w3/feed")) phone.ledger.open(WorkspaceId("w1"))
+            null
+        }
+
+        assertNull(phone.pass())
+
+        assertEquals(listOf("w3", "w1", "w2"), pulled())
+    }
+
+    @Test
+    fun `progress counts the workspaces the pass asks Core for`() {
+        listOfThree()
+        core.workspace("w3").status = "IMPORTING"
+
+        assertEquals(
+            listOf(SyncState.Progress(0, 2, WorkspaceId("w2")), SyncState.Progress(1, 2, WorkspaceId("w1"))),
+            reports(),
+        )
+        assertEquals(emptyList(), reports())
+
+        phone.clock.today.value = LocalDate(2027, 2, 4)
+        assertEquals(2, reports().size)
+    }
+
+    @Test
+    fun `a workspace that failed counts as done`() {
+        core.workspaces += FakeWorkspace("w2")
+        failing(500)
+
+        assertEquals(listOf(0, 1), reports().map { it.done })
     }
 
     @Test

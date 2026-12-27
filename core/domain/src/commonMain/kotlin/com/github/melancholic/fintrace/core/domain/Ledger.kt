@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.Flow
 
 // The local copy with the queued writes on it. A Flow answers at once and again after every change.
 interface Ledger {
-    fun workspaces(): Flow<List<Workspace>>
+    fun workspaces(): Flow<List<Workspace>> // the one used last first
     fun openWorkspace(): Flow<Workspace?>
     suspend fun open(id: WorkspaceId)
 

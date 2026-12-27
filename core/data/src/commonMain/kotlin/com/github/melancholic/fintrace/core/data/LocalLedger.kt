@@ -136,7 +136,7 @@ private fun planned(day: String, today: LocalDate) = LocalDate.parse(day) > toda
 
 private fun LocalDatabase.allWorkspaces(): List<Workspace> {
     val queued = queuedWriteQueries.workspacesWithWrites().executeAsList().toSet()
-    return workspaceQueries.listed().executeAsList().map {
+    return workspaceQueries.listed().executeAsList().sortedWith(byRecentUse).map {
         val status = WorkspaceStatus.valueOf(it.status)
         val gone = it.gone != 0L
         Workspace(
