@@ -44,7 +44,7 @@ internal fun Shell(start: Start) {
         topBar = { if (tab != null) TabTopBar(navigation) },
         bottomBar = { if (tab != null) TabBottomBar(tab, navigation) },
     ) { bars ->
-        Pages(navigation, start.graph, Modifier.padding(bars).consumeWindowInsets(bars), onTab = navigation::openFirst)
+        Pages(navigation, start, Modifier.padding(bars).consumeWindowInsets(bars), onTab = navigation::openFirst)
     }
 }
 

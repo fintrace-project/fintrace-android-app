@@ -2,7 +2,9 @@ package com.github.melancholic.fintrace.feature.accounts
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,7 +37,7 @@ import com.github.melancholic.fintrace.core.ui.ActionButton
 import com.github.melancholic.fintrace.core.ui.FintraceIcons
 import com.github.melancholic.fintrace.core.ui.SharedButtons
 import com.github.melancholic.fintrace.core.ui.formatDate
-import com.github.melancholic.fintrace.core.ui.formatMoney
+import com.github.melancholic.fintrace.core.ui.formatMoneyInText
 import com.github.melancholic.fintrace.core.ui.formatTime
 import com.github.melancholic.fintrace.feature.accounts.resources.Res
 import com.github.melancholic.fintrace.feature.accounts.resources.account_not_saved
@@ -68,13 +71,14 @@ internal fun BalanceSheet(
     onBook: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
+    onRefused: () -> Unit,
 ) {
     ModalBottomSheet(
         onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
-        BalanceSheetContent(opened, today, failed, onBook, onDelete)
+        BalanceSheetContent(opened, today, failed, onBook, onDelete, onRefused = onRefused)
     }
 }
 
@@ -87,6 +91,7 @@ fun BalanceSheetContent(
     onBook: () -> Unit,
     onDelete: () -> Unit,
     startAsking: Boolean = false,
+    onRefused: () -> Unit = {},
 ) {
     var asking by rememberSaveable { mutableStateOf(startAsking) }
     // Its own surface, so that it reads the same outside the sheet, in a preview.
@@ -96,7 +101,7 @@ fun BalanceSheetContent(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (asking) Question(opened, today) else Figures(opened, today)
+                if (asking) Question(opened, today) else Figures(opened, today, onRefused)
             }
             if (failed) {
                 Text(
@@ -133,7 +138,11 @@ fun BalanceSheetContent(
 }
 
 @Composable
-private fun Figures(opened: OpenBalance, today: LocalDate) {
+private fun Figures(
+    opened: OpenBalance,
+    today: LocalDate,
+    onRefused: () -> Unit,
+) {
     val balance = opened.balance
     val at = balance.at.local
     Soft(stringResource(Res.string.balance_recorded_at, formatDate(at.date, today), formatTime(at)))
@@ -159,7 +168,11 @@ private fun Figures(opened: OpenBalance, today: LocalDate) {
         },
     )
     if (opened.booking == Booking.Stale) Soft(stringResource(Res.string.balance_stale))
-    if (opened.booking == Booking.Refused) Soft(stringResource(Res.string.balance_refused))
+    if (opened.booking == Booking.Refused) {
+        TextButton(onRefused, Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(0.dp)) {
+            Text(stringResource(Res.string.balance_refused), style = MaterialTheme.typography.bodySmall)
+        }
+    }
     if (!opened.newest) Soft(stringResource(Res.string.balance_only_newest))
 }
 
@@ -224,4 +237,4 @@ private fun Soft(text: String) {
 private fun Amount.magnitude() = Amount(abs(tenThousandths))
 
 @Composable
-private fun money(amount: Amount, opened: OpenBalance) = formatMoney(Money(amount, opened.balance.account.currency))
+private fun money(amount: Amount, opened: OpenBalance) = formatMoneyInText(Money(amount, opened.balance.account.currency))

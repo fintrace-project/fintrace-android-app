@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,12 +21,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.toRoute
 import com.github.melancholic.fintrace.composeapp.resources.Res
-import com.github.melancholic.fintrace.composeapp.resources.page_balance_form
-import com.github.melancholic.fintrace.composeapp.resources.page_entry_form
 import com.github.melancholic.fintrace.composeapp.resources.page_import
 import com.github.melancholic.fintrace.composeapp.resources.page_new_workspace
 import com.github.melancholic.fintrace.composeapp.resources.page_not_built
-import com.github.melancholic.fintrace.composeapp.resources.page_refused
 import com.github.melancholic.fintrace.composeapp.resources.page_settings
 import com.github.melancholic.fintrace.composeapp.resources.tab_operations
 import com.github.melancholic.fintrace.composeapp.resources.tab_statistics
@@ -52,6 +50,9 @@ import com.github.melancholic.fintrace.feature.manage.CategoriesActions
 import com.github.melancholic.fintrace.feature.manage.CategoriesScreen
 import com.github.melancholic.fintrace.feature.manage.CategoryFormScreen
 import com.github.melancholic.fintrace.feature.manage.CategoryRequest
+import com.github.melancholic.fintrace.feature.manage.RefusedActions
+import com.github.melancholic.fintrace.feature.manage.RefusedEdit
+import com.github.melancholic.fintrace.feature.manage.RefusedScreen
 import com.github.melancholic.fintrace.feature.manage.WorkspacesActions
 import com.github.melancholic.fintrace.feature.manage.WorkspacesScreen
 import com.github.melancholic.fintrace.feature.overview.OverviewActions
@@ -61,18 +62,20 @@ import com.github.melancholic.fintrace.feature.settings.SettingsScreen
 import com.github.melancholic.fintrace.feature.settings.WelcomeScreen
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 @Composable
 internal fun Pages(
     navigation: NavHostController,
-    start: Any,
+    start: Start,
     modifier: Modifier,
     onTab: (Tab) -> Unit,
 ) {
     // The first page stays: popping it would leave an empty screen.
     val back: () -> Unit = { if (navigation.previousBackStackEntry != null) navigation.popBackStack() }
     val openAccount: (AccountId) -> Unit = { navigation.navigate(AccountRoute(it.value)) }
-    NavHost(navigation, startDestination = start, modifier) {
+    val afterSwitch = koinInject<AfterSwitch>()
+    NavHost(navigation, startDestination = start.graph, modifier) {
         composable<WelcomeRoute> { entry ->
             WelcomeScreen(
                 signInAtOnce = entry.toRoute<WelcomeRoute>().signIn,
@@ -119,18 +122,39 @@ internal fun Pages(
         composable<BalanceFormRoute> { entry ->
             val route = entry.toRoute<BalanceFormRoute>()
             val close: () -> Unit = { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() }
-            // Correcting a refused one comes with the refused writes.
-            if (route.refused != null) {
-                Placeholder(Res.string.page_balance_form, close)
-            } else {
-                BalanceScreen(AccountId(route.accountId), close)
-            }
+            BalanceScreen(AccountId(route.accountId), close, route.refused)
         }
         categories(navigation, back)
-        composable<RefusedRoute> { Placeholder(Res.string.page_refused, back) }
+        composable<RefusedRoute> {
+            RefusedScreen(
+                RefusedActions(
+                    back = back,
+                    edit = { navigation.openForm(correcting(it)) },
+                    switching = { workspace, edit ->
+                        if (edit == null) {
+                            afterSwitch.cancel()
+                        } else {
+                            afterSwitch.show(workspace, listOf(RefusedRoute, correcting(edit)))
+                        }
+                    },
+                ),
+            )
+        }
         composable<SettingsRoute> {
             SettingsScreen(onConnection = { navigation.navigate(ConnectionRoute) }, onBack = back)
         }
+    }
+    // After the graph above is set.
+    LaunchedEffect(start) { afterSwitch.take(start.workspace).forEach(navigation::navigate) }
+}
+
+private fun correcting(edit: RefusedEdit): Any {
+    val id = edit.id.seq.toString()
+    return when (edit) {
+        is RefusedEdit.Entry -> EntryFormRoute(edit.transfer, FormMode.CORRECT, id)
+        is RefusedEdit.Account -> AccountFormRoute(FormMode.CORRECT, id)
+        is RefusedEdit.Category -> CategoryFormRoute(FormMode.CORRECT, id)
+        is RefusedEdit.Balance -> BalanceFormRoute(edit.account.value, edit.id.seq)
     }
 }
 
@@ -156,6 +180,7 @@ private fun NavGraphBuilder.account(navigation: NavController, back: () -> Unit)
                 back = back,
                 edit = { navigation.openForm(AccountFormRoute(FormMode.EDIT, account)) },
                 recordBalance = { navigation.openForm(BalanceFormRoute(account)) },
+                refused = { navigation.navigate(RefusedRoute) },
                 entry = { navigation.openForm(editing(it, account)) },
                 book = {
                     booked = it.value
@@ -178,13 +203,9 @@ private fun NavGraphBuilder.entryForm(navigation: NavController) {
             FormMode.NEW -> EntryMode.NEW
             FormMode.EDIT -> EntryMode.EDIT
             FormMode.REPEAT -> EntryMode.REPEAT
-            FormMode.CORRECT -> null
+            FormMode.CORRECT -> EntryMode.CORRECT
         }
-        if (mode == null) {
-            Placeholder(Res.string.page_entry_form, close)
-        } else {
-            EntryScreen(EntryRequest(route.transfer, mode, route.id, route.accountId), close)
-        }
+        EntryScreen(EntryRequest(route.transfer, mode, route.id, route.accountId), close)
     }
 }
 
@@ -195,6 +216,7 @@ private fun NavGraphBuilder.accountForm(navigation: NavController) {
             accountId = route.id.takeIf { route.mode == FormMode.EDIT },
             // A second tap on Close must not take the page under the form with it.
             onClose = { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() },
+            refused = route.id?.takeIf { route.mode == FormMode.CORRECT }?.toLong(),
         )
     }
 }
@@ -217,7 +239,11 @@ private fun NavGraphBuilder.categoryForm(navigation: NavController) {
         fun onTop() = navigation.currentBackStackEntry == entry
         // A form may open another of its kind: a single-top navigation would take this one's place.
         CategoryFormScreen(
-            CategoryRequest(route.id.takeIf { route.mode == FormMode.EDIT }, route.parentId),
+            CategoryRequest(
+                id = route.id.takeIf { route.mode == FormMode.EDIT },
+                parentId = route.parentId,
+                refused = route.id?.takeIf { route.mode == FormMode.CORRECT }?.toLong(),
+            ),
             onClose = { if (onTop()) navigation.popBackStack() },
             onOpen = { if (onTop()) navigation.navigate(CategoryFormRoute(FormMode.EDIT, it.value)) },
             onAddInside = { if (onTop()) navigation.navigate(CategoryFormRoute(parentId = it.value)) },

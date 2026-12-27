@@ -18,6 +18,7 @@ import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
 private val appModule = module {
+    single { AfterSwitch() }
     viewModel {
         StartViewModel(get(), openWorkspace = { get<Ledger>().openWorkspace() }, brokenCopy = get<LocalCopyHealth>().broken)
     }

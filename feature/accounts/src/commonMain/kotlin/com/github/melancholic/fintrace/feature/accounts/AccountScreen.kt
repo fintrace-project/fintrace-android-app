@@ -56,6 +56,7 @@ class AccountActions(
     val recordBalance: () -> Unit,
     val entry: (FeedItem) -> Unit,
     val book: (AnchorId) -> Unit,
+    val refused: () -> Unit = {},
 )
 
 class AccountPageActions(
@@ -115,6 +116,10 @@ fun AccountContent(
             },
             onDelete = { page.delete(opened.balance.id) },
             onDismiss = page.close,
+            onRefused = {
+                page.close()
+                actions.refused()
+            },
         )
     }
 }

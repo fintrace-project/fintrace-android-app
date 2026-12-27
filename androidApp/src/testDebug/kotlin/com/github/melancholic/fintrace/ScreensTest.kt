@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runEmptyComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,8 @@ import com.github.melancholic.fintrace.core.domain.Operation
 import com.github.melancholic.fintrace.core.domain.OperationId
 import com.github.melancholic.fintrace.core.domain.RecordedBalance
 import com.github.melancholic.fintrace.core.domain.SyncState
+import com.github.melancholic.fintrace.core.domain.Write
+import com.github.melancholic.fintrace.core.fakes.FakeWorld
 import com.github.melancholic.fintrace.core.fakes.Scenario
 import com.github.melancholic.fintrace.core.ui.FintraceTheme
 import com.github.melancholic.fintrace.core.ui.StatusTarget
@@ -58,14 +61,18 @@ import com.github.melancholic.fintrace.feature.manage.ListStage
 import com.github.melancholic.fintrace.feature.manage.WorkspacesActions
 import com.github.melancholic.fintrace.feature.manage.WorkspacesContent
 import com.github.melancholic.fintrace.feature.manage.WorkspacesState
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import org.junit.After
 import org.junit.runner.RunWith
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.stopKoin
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -347,6 +354,104 @@ class ScreensTest {
 
         lacks("Edit account")
         shows("Record balance")
+    }
+
+    private fun ComposeUiTest.press(description: String) {
+        waitUntil(timeoutMillis = TIMEOUT) { onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription(description).performScrollTo().performClick()
+    }
+
+    @Test
+    fun `a refused entry is corrected from the list and leaves it`() = app(Scenario.REFUSED) {
+        open("9 refused")
+        shows("Made on this phone and not accepted. None of it is in a balance.")
+
+        press("Edit: Subscriptions")
+        shows("Send again")
+        onNodeWithText("Not accepted.", substring = true).assertExists()
+        onNodeWithText("Send again").assertIsNotEnabled()
+        open("Groceries")
+        open("Send again")
+
+        shows("Made on this phone and not accepted. None of it is in a balance.")
+        waitUntil(timeoutMillis = TIMEOUT) {
+            onAllNodesWithContentDescription("Edit: Subscriptions").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun `a discard is asked once and says what goes with it`() = app(Scenario.REFUSED) {
+        open("9 refused")
+
+        press("Discard: New account: Travel card")
+        shows("Discard Travel card?")
+        onNodeWithText("The 2 expenses waiting for it, −\u2060", substring = true).assertExists()
+        // The sheet's button: a card's has the card in its description.
+        val spoken = SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)
+        onNode(hasText("Discard") and hasClickAction() and !spoken).performClick()
+
+        waitUntil(timeoutMillis = TIMEOUT) {
+            onAllNodesWithText("New account: Travel card").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun `an edit of another workspace's write opens that workspace and the form`() = app(Scenario.WORKSPACES) {
+        val world = GlobalContext.get().get<FakeWorld>()
+        val other = runBlocking {
+            val (first, second) = world.ledger.workspaces().first()
+            world.ledger.open(first.id)
+            val write = Write.CreateAccount(AccountId("a-refused"), "Travel card", "EUR", null, null)
+            world.refuse(write, "VALIDATION_FAILED", field = "name", workspace = second)
+            second
+        }
+
+        open("1 refused")
+        press("Edit: New account: Travel card")
+
+        shows("Send again")
+        shows("Travel card")
+        assertEquals(other.id, runBlocking { world.ledger.openWorkspace().first()?.id })
+        onNodeWithContentDescription("Close").performClick()
+        shows("Made on this phone and not accepted. None of it is in a balance.")
+    }
+
+    @Test
+    fun `a cause that is gone is told in the past`() = app(Scenario.ORDINARY) {
+        val world = GlobalContext.get().get<FakeWorld>()
+        runBlocking {
+            val workspace = checkNotNull(world.ledger.openWorkspace().first()).id
+            val cash = world.ledger.accounts(workspace).first().first { it.name == "Cash" }
+            world.refuse(Write.RecordBalance(AnchorId("a-refused"), cash.id, Amount(300_000), world.clock.now()), "ACCOUNT_ARCHIVED")
+        }
+
+        open("1 refused")
+
+        shows("Its account was archived when this was sent. Send it again.")
+    }
+
+    @Test
+    fun `the buttons of a card line up with what is above them`() = app(Scenario.REFUSED) {
+        open("9 refused")
+        val reason = "This name cannot be used."
+        shows(reason)
+
+        val left = onAllNodesWithText(reason).onFirst().getUnclippedBoundsInRoot().left
+        val edit = onAllNodesWithText("Edit", useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
+        assertTrue(abs((edit.left - left).value) < 1f, "${edit.left} against $left")
+    }
+
+    @Test
+    fun `a sum of an account the phone does not hold is asked about without a currency`() = app(Scenario.ORDINARY) {
+        val world = GlobalContext.get().get<FakeWorld>()
+        val unknown = AccountId("a-unknown")
+        runBlocking { world.refuse(Write.RecordBalance(AnchorId("a-refused"), unknown, Amount(-300_000), world.clock.now()), "NOT_FOUND") }
+
+        open("1 refused")
+        press("Discard: A recorded balance")
+
+        // No line breaks between the minus and the figure.
+        shows("A recorded balance, −\u206030")
     }
 
     @Test
