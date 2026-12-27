@@ -16,7 +16,8 @@ kotlin {
         }
         minSdk = version("minSdk").toInt()
         compilerOptions.jvmTarget = JvmTarget.JVM_17
-        withHostTest {}
+        // Libraries read their own resources in a test too, as WorkManager does.
+        withHostTest { isIncludeAndroidResources = true }
     }
     iosArm64()
     iosSimulatorArm64()

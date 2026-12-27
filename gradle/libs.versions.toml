@@ -24,11 +24,14 @@ lifecycle = "2.11.0"
 # The androidx release Compose 1.13.0 is built on: a newer one would give the debug build another Compose.
 composeTooling = "1.13.0"
 robolectric = "4.18.1"
+work = "2.12.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 appauth = { module = "net.openid:appauth", version.ref = "appauth" }
 androidx-ui-tooling = { module = "androidx.compose.ui:ui-tooling", version.ref = "composeTooling" }
+androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
+androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 androidx-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview", version.ref = "composeTooling" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }

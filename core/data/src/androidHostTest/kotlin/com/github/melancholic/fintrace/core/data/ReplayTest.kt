@@ -517,4 +517,24 @@ class ReplayTest {
         assertEquals(1, core.sent.size)
         assertTrue(!phone.files.file(USER).exists())
     }
+
+    @Test
+    fun `resending and correcting ask for a pass as a new write does`() {
+        var asked = 0
+        val outbox = LocalOutbox(phone.store, phone.time) {
+            asked++
+            error("no background work")
+        }
+        runBlocking {
+            outbox.submit(WorkspaceId("w1"), expense("o9"))
+            refuse("" to "CATEGORY_ARCHIVED")
+            phone.pass()
+            outbox.resend(refused().single().id)
+            phone.pass()
+            outbox.correct(refused().single().id, expense("o9", 40))
+        }
+
+        assertEquals(3, asked)
+        assertEquals(listOf("o9" to "WAITING"), states())
+    }
 }

@@ -29,6 +29,7 @@ class DataModuleTest {
                     single<Connection> { TestConnection() }
                     single<DatabaseFiles> { TestFiles() }
                     single { CoreEngine(FakeCore().engine) }
+                    single<BackgroundWork> { BackgroundWork {} }
                 },
             )
         }
@@ -41,9 +42,10 @@ class DataModuleTest {
             koin.get<Statistics>(),
             koin.get<LocalData>(),
             koin.get<PhoneClock>(),
+            koin.get<BackgroundReplay>(),
         )
 
-        assertEquals(6, answered.size)
+        assertEquals(7, answered.size)
         koin.get<DataScope>().scope.cancel()
         app.close()
     }

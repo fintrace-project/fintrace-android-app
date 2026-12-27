@@ -8,7 +8,7 @@ Android first; iOS is a target of the same code. It is to work offline.
 Versions live in `gradle/libs.versions.toml` and **change only through the coordinator**: Kotlin 2.5.0,
 Compose Multiplatform 1.13.0 (Material 3), AGP 9.5.3, Gradle 9.9.4 on a JDK 21 daemon, Navigation Compose
 2.10.0, Lifecycle 2.11.0, Koin 4.2.2, Ktor 3.6.3, SQLDelight 2.4.1 (dialect SQLite 3.18), coroutines
-1.11.0, kotlinx-serialization 1.13.0, kotlinx-datetime 0.9.1, OpenAPI Generator 7.14.0, Spotless with ktlint
+1.11.0, kotlinx-serialization 1.13.0, kotlinx-datetime 0.9.1, WorkManager 2.12.0, OpenAPI Generator 7.14.0, Spotless with ktlint
 1.8.0. `compileSdk` 37.2, `targetSdk` 36, `minSdk` 29.
 
 ## Modules

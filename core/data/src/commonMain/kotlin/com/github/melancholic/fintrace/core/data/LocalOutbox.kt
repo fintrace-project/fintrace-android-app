@@ -15,10 +15,14 @@ import kotlin.time.Clock
 internal class LocalOutbox(
     private val store: LocalStore,
     private val time: Clock = Clock.System,
+    private val queued: () -> Unit = {},
 ) : Outbox {
-    override suspend fun submit(workspace: WorkspaceId, write: Write) = change {
-        enqueue(workspace.value, write)
-        rebuild(workspace.value)
+    override suspend fun submit(workspace: WorkspaceId, write: Write) {
+        change {
+            enqueue(workspace.value, write)
+            rebuild(workspace.value)
+        }
+        send()
     }
 
     override fun refused(): Flow<List<RefusedWrite>> = store.watch(emptyList()) { refusedWrites() }
@@ -45,6 +49,13 @@ internal class LocalOutbox(
         val row = queuedWriteQueries.bySeq(id.seq).executeAsOneOrNull()?.takeIf { it.state == REFUSED } ?: return@change
         action(row, waitingFor(row, refusedRows()).map { it.row })
         rebuild(row.workspace_id)
+    }.also { send() }
+
+    // The write is saved whatever becomes of this.
+    private fun send() = try {
+        queued()
+    } catch (e: Exception) {
+        logFailure("send", e)
     }
 
     private suspend fun change(block: LocalDatabase.() -> Unit) = (store.current() ?: throw Erased()).write(block)
