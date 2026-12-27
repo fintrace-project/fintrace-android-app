@@ -71,8 +71,9 @@ internal class Phone : AutoCloseable {
     val ledger = LocalLedger(store, clock)
     val statistics = LocalStatistics(store)
     val connection = TestConnection()
-    private val time = object : Clock {
-        override fun now() = Instant.parse("2027-02-03T07:00:00Z")
+    var now = Instant.parse("2027-02-03T07:00:00Z")
+    val time = object : Clock {
+        override fun now() = this@Phone.now
     }
     val pull = CorePull(store, session, tokens, connection, clock, core.engine, { "Europe/Helsinki" }, time)
 

@@ -10,6 +10,8 @@ import com.github.melancholic.fintrace.core.domain.OccurredAt
 import com.github.melancholic.fintrace.core.domain.OperationContent
 import com.github.melancholic.fintrace.core.domain.OperationId
 import com.github.melancholic.fintrace.core.domain.Write
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -132,10 +134,13 @@ class BalanceCheckTest {
             queuedWriteQueries.insertRow(Queued_write(1, "w1", write.type, write.entityId, 1, write.payload, 0, "WAITING", null))
             rebuild("w1")
         }
+        core.onWrite = { _, _ -> respond("", HttpStatusCode.ServiceUnavailable) }
         core.workspace().version++
         phone.pass()
 
-        pullsNothing()
+        core.requests.clear()
+        phone.pass()
+        assertEquals(listOf("users/current", "workspaces"), core.paths)
         assertEquals(Balance(Amount(4_900_000), estimated = true, waiting = 1), phone.seen().accounts[0].balance)
     }
 

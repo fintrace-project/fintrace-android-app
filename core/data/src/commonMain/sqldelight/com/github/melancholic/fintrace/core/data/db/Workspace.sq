@@ -34,6 +34,9 @@ UPDATE workspace SET gone = 1 WHERE id = ?;
 setPulled:
 UPDATE workspace SET pulled_version = ?, pulled_touched_at = ?, balances_day = ?, pulled_at = ? WHERE id = ?;
 
+askForPull:
+UPDATE workspace SET pulled_version = NULL WHERE id = ?;
+
 setBalancesDay:
 UPDATE workspace SET balances_day = ? WHERE id = ?;
 
