@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
@@ -58,6 +59,7 @@ private fun TabTopBar(navigation: NavController) {
         workspace = workspace,
         sync = sync,
         progress = progress,
+        settled = { navigation.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED },
         onWorkspaces = { switching = true },
         onCategories = { navigation.navigate(CategoriesRoute) },
         onRefused = { navigation.navigate(RefusedRoute) },
