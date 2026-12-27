@@ -1,12 +1,39 @@
 package com.github.melancholic.fintrace.previews
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.lifecycle.SavedStateHandle
 import com.github.melancholic.fintrace.core.fakes.Scenario
 import com.github.melancholic.fintrace.core.ui.IconPicker
+import com.github.melancholic.fintrace.feature.manage.CategoriesActions
+import com.github.melancholic.fintrace.feature.manage.CategoriesContent
+import com.github.melancholic.fintrace.feature.manage.CategoriesState
+import com.github.melancholic.fintrace.feature.manage.CategoriesViewModel
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.first
+
+@PreviewLightDark
+@Composable
+private fun Categories() = CategoryList()
+
+@PreviewFontScale
+@Composable
+private fun CategoriesAtTextSizes() = CategoryList()
 
 @PreviewLightDark
 @Composable
 private fun Icons() = Preview(Scenario.ORDINARY, read = {}, page = {
     IconPicker("preview", "Gifts", "icon.giving.gift", onUse = {}, onClose = {})
 })
+
+@Composable
+private fun CategoryList() = Preview(
+    Scenario.ORDINARY,
+    read = {
+        CategoriesViewModel(ledger, outbox, sync, SavedStateHandle(), MainScope()).state.first {
+            it !is CategoriesState.Loading
+        }
+    },
+    page = { CategoriesContent(it, CategoriesActions({}, {}, {}), {}, {}, {}, {}) },
+)

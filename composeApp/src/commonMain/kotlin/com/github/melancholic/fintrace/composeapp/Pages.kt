@@ -18,7 +18,6 @@ import androidx.navigation.toRoute
 import com.github.melancholic.fintrace.composeapp.resources.Res
 import com.github.melancholic.fintrace.composeapp.resources.page_account_form
 import com.github.melancholic.fintrace.composeapp.resources.page_balance_form
-import com.github.melancholic.fintrace.composeapp.resources.page_categories
 import com.github.melancholic.fintrace.composeapp.resources.page_category_form
 import com.github.melancholic.fintrace.composeapp.resources.page_entry_form
 import com.github.melancholic.fintrace.composeapp.resources.page_import
@@ -41,6 +40,8 @@ import com.github.melancholic.fintrace.feature.feed.FeedScreen
 import com.github.melancholic.fintrace.feature.forms.EntryMode
 import com.github.melancholic.fintrace.feature.forms.EntryRequest
 import com.github.melancholic.fintrace.feature.forms.EntryScreen
+import com.github.melancholic.fintrace.feature.manage.CategoriesActions
+import com.github.melancholic.fintrace.feature.manage.CategoriesScreen
 import com.github.melancholic.fintrace.feature.manage.WorkspacesActions
 import com.github.melancholic.fintrace.feature.manage.WorkspacesScreen
 import com.github.melancholic.fintrace.feature.overview.OverviewActions
@@ -106,7 +107,7 @@ internal fun Pages(
         composable<AccountFormRoute> { Placeholder(Res.string.page_account_form, back) }
         composable<CategoryFormRoute> { Placeholder(Res.string.page_category_form, back) }
         composable<BalanceFormRoute> { Placeholder(Res.string.page_balance_form, back) }
-        composable<CategoriesRoute> { Placeholder(Res.string.page_categories, back) }
+        categories(navigation, back)
         composable<RefusedRoute> { Placeholder(Res.string.page_refused, back) }
         composable<SettingsRoute> {
             SettingsScreen(onConnection = { navigation.navigate(ConnectionRoute) }, onBack = back)
@@ -157,6 +158,18 @@ private fun NavGraphBuilder.entryForm(navigation: NavController) {
         } else {
             EntryScreen(EntryRequest(route.transfer, mode, route.id, route.accountId), close)
         }
+    }
+}
+
+private fun NavGraphBuilder.categories(navigation: NavController, back: () -> Unit) {
+    composable<CategoriesRoute> {
+        CategoriesScreen(
+            CategoriesActions(
+                back = back,
+                add = { navigation.openForm(CategoryFormRoute(parentId = it.value)) },
+                open = { navigation.openForm(CategoryFormRoute(FormMode.EDIT, it.value)) },
+            ),
+        )
     }
 }
 

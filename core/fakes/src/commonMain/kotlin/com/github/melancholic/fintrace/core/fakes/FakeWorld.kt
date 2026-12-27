@@ -96,7 +96,7 @@ class FakeWorld(
         override suspend fun submit(workspace: WorkspaceId, write: Write) {
             submitted.update { it + write }
             syncState.update { it.copy(waiting = it.waiting + 1) }
-            books.update { all -> all.map { if (it.workspace.id == workspace) it.with(write) else it } }
+            books.update { all -> all.map { if (it.workspace.id == workspace) it.with(write).managed(write) else it } }
         }
 
         override fun refused(): Flow<List<RefusedWrite>> = refusedWrites

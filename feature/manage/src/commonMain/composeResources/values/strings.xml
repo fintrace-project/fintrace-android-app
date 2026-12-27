@@ -25,4 +25,23 @@
     <string name="none_title">No workspaces yet</string>
     <string name="none_text">Create one in fintrace’s web app, empty or from your history. It appears here at the next sync.</string>
     <string name="none_check">Check again</string>
+    <string name="categories_title">Categories</string>
+    <string name="categories_loading">Loading</string>
+    <string name="categories_add">New category</string>
+    <string name="categories_expense">Expense</string>
+    <string name="categories_income">Income</string>
+    <string name="categories_others_note">Where entries without a category go</string>
+    <plurals name="categories_archived">
+        <item quantity="one">%1$d archived</item>
+        <item quantity="other">%1$d archived</item>
+    </plurals>
+    <plurals name="categories_inside">
+        <item quantity="one">%1$d subcategory inside</item>
+        <item quantity="other">%1$d subcategories inside</item>
+    </plurals>
+    <string name="categories_open">Expanded</string>
+    <string name="categories_closed">Collapsed</string>
+    <string name="categories_restore">Restore</string>
+    <string name="categories_restore_note">Restoring brings back one category. What was inside it appears here afterwards.</string>
+    <string name="categories_not_saved">That could not be saved. Try again.</string>
 </resources>
