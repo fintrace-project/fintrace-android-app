@@ -16,8 +16,16 @@ data class SyncState(
     val refused: Int = 0,
     val stopped: Stopped? = null, // why the last pass did not finish; null when it did
     val lastPassAt: Instant? = null,
+    val pulled: Progress? = null, // while PULLING, once the workspace list has said what needs work
 ) {
     enum class Activity { IDLE, SENDING, PULLING }
+
+    // Of the workspaces this pass asks Core for, not of all there are.
+    data class Progress(
+        val done: Int,
+        val of: Int,
+        val pulling: WorkspaceId? = null,
+    )
 }
 
 sealed interface Stopped {

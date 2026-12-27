@@ -70,7 +70,7 @@ class LocalLedgerTest {
     private fun balances() = runBlocking { ledger.accounts(w1).first().associate { it.name to it.balance } }
 
     @Test
-    fun `workspaces come in Core's order with what may be done in them`() = runBlocking {
+    fun `workspaces never used keep Core's order, with what may be done in them`() = runBlocking {
         write { workspace("w3", position = 2, status = "ARCHIVED", gone = 1) }
 
         val (first, second, third) = ledger.workspaces().first()
@@ -82,6 +82,19 @@ class LocalLedgerTest {
         assertTrue(second.firstWriteClosesImport)
         assertFalse(third.writable)
         assertTrue(third.gone)
+    }
+
+    @Test
+    fun `workspaces are listed by recent use, whatever the offset they were touched at`() = runBlocking {
+        write {
+            workspace("w3", position = 2, touchedAt = "2027-02-03T10:00:00+05:00")
+            workspace("w4", position = 3, touchedAt = "2027-02-03T09:00:00Z")
+            workspace("w5", position = 4, touchedAt = "not a time")
+        }
+
+        val ids = ledger.workspaces().first().map { it.id.value }
+
+        assertEquals(listOf("w4", "w3", "w1", "w2", "w5"), ids)
     }
 
     @Test

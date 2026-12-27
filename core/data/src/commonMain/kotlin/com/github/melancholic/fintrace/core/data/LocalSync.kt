@@ -1,6 +1,7 @@
 package com.github.melancholic.fintrace.core.data
 
 import com.github.melancholic.fintrace.core.data.db.LocalDatabase
+import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.domain.Sync
 import com.github.melancholic.fintrace.core.domain.SyncState
 import kotlinx.coroutines.CancellationException
@@ -29,6 +30,10 @@ private fun LocalDatabase.counts() = Counts(
     waiting = queuedWriteQueries.waiting().executeAsOne().toInt(),
     refused = queuedWriteQueries.refused().executeAsOne().toInt(),
 )
+
+// A pass that got as far as pulling was signed in, let through and within Core's clock.
+private fun Stopped.disproved() =
+    this == Stopped.SignInNeeded || this == Stopped.AnotherUser || this is Stopped.NoAccess || this is Stopped.ClockAhead
 
 internal class LocalSync(
     private val pull: CorePull,
@@ -95,7 +100,9 @@ internal class LocalSync(
         user?.let(::adopt)
         current.update { it.copy(activity = SyncState.Activity.PULLING) }
         try {
-            val stopped = pull.pass()
+            val stopped = pull.pass { progress ->
+                current.update { it.copy(pulled = progress, stopped = it.stopped?.takeUnless(Stopped::disproved)) }
+            }
             // Read here too: what is returned must not lag behind the watch.
             val counts = guarded("count") { store.current()?.read { counts() } ?: Counts() }
             store.userNow()?.let(::adopt)
@@ -113,7 +120,7 @@ internal class LocalSync(
             // Whoever cancelled it, the pass is still wanted.
             if (!currentCoroutineContext().isActive) request()
             passes.update { it + 1 }
-            current.update { it.copy(activity = SyncState.Activity.IDLE) }
+            current.update { it.copy(activity = SyncState.Activity.IDLE, pulled = null) }
         }
         current.value
     }
