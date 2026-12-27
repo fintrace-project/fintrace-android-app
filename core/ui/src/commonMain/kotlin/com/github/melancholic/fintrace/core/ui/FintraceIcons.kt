@@ -8,6 +8,7 @@ import com.github.melancholic.fintrace.core.ui.resources.calendar_clock
 import com.github.melancholic.fintrace.core.ui.resources.chart_pie
 import com.github.melancholic.fintrace.core.ui.resources.check
 import com.github.melancholic.fintrace.core.ui.resources.chevron_down
+import com.github.melancholic.fintrace.core.ui.resources.chevron_right
 import com.github.melancholic.fintrace.core.ui.resources.circle_question_mark
 import com.github.melancholic.fintrace.core.ui.resources.clock
 import com.github.melancholic.fintrace.core.ui.resources.cloud_off
@@ -33,6 +34,7 @@ object FintraceIcons {
     val chartPie = Res.drawable.chart_pie
     val check = Res.drawable.check
     val chevronDown = Res.drawable.chevron_down
+    val chevronRight = Res.drawable.chevron_right
     val circleQuestionMark = Res.drawable.circle_question_mark
     val clock = Res.drawable.clock
     val cloudOff = Res.drawable.cloud_off
