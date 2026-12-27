@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -21,14 +20,12 @@ import com.github.melancholic.fintrace.composeapp.resources.page_account_form
 import com.github.melancholic.fintrace.composeapp.resources.page_balance_form
 import com.github.melancholic.fintrace.composeapp.resources.page_categories
 import com.github.melancholic.fintrace.composeapp.resources.page_category_form
-import com.github.melancholic.fintrace.composeapp.resources.page_done
 import com.github.melancholic.fintrace.composeapp.resources.page_entry_form
 import com.github.melancholic.fintrace.composeapp.resources.page_import
 import com.github.melancholic.fintrace.composeapp.resources.page_new_workspace
 import com.github.melancholic.fintrace.composeapp.resources.page_not_built
 import com.github.melancholic.fintrace.composeapp.resources.page_refused
 import com.github.melancholic.fintrace.composeapp.resources.page_settings
-import com.github.melancholic.fintrace.composeapp.resources.page_workspaces
 import com.github.melancholic.fintrace.composeapp.resources.tab_operations
 import com.github.melancholic.fintrace.composeapp.resources.tab_statistics
 import com.github.melancholic.fintrace.core.domain.AccountId
@@ -44,6 +41,8 @@ import com.github.melancholic.fintrace.feature.feed.FeedScreen
 import com.github.melancholic.fintrace.feature.forms.EntryMode
 import com.github.melancholic.fintrace.feature.forms.EntryRequest
 import com.github.melancholic.fintrace.feature.forms.EntryScreen
+import com.github.melancholic.fintrace.feature.manage.WorkspacesActions
+import com.github.melancholic.fintrace.feature.manage.WorkspacesScreen
 import com.github.melancholic.fintrace.feature.overview.OverviewActions
 import com.github.melancholic.fintrace.feature.overview.OverviewScreen
 import com.github.melancholic.fintrace.feature.settings.ConnectionScreen
@@ -74,13 +73,12 @@ internal fun Pages(
         composable<ConnectionRoute> { ConnectionScreen(onBack = back) }
         composable<BrokenCopyRoute> { BrokenCopyPage(onSettings = { navigation.navigate(SettingsRoute) }) }
         composable<WorkspacesRoute> {
-            Placeholder(
-                Res.string.page_workspaces,
-                back.takeIf { start != WorkspacesRoute },
-                onDone = back,
-                next = Res.string.page_new_workspace to { navigation.navigate(NewWorkspaceRoute) },
-                // The tabs' menu is out of reach while no workspace is open, and signing out is behind it.
-                settings = { navigation.navigate(SettingsRoute) },
+            WorkspacesScreen(
+                WorkspacesActions(
+                    settings = { navigation.navigate(SettingsRoute) },
+                    refused = { navigation.navigate(RefusedRoute) },
+                    status = { navigation.navigate(routeOf(it)) },
+                ),
             )
         }
         composable<NewWorkspaceRoute> { Placeholder(Res.string.page_new_workspace, back) }
@@ -172,19 +170,10 @@ private fun editing(item: FeedItem, account: String? = null): EntryFormRoute = w
 }
 
 @Composable
-private fun Placeholder(
-    title: StringResource,
-    onBack: (() -> Unit)? = null,
-    onDone: (() -> Unit)? = null,
-    next: Pair<StringResource, () -> Unit>? = null,
-    settings: (() -> Unit)? = null,
-) {
+private fun Placeholder(title: StringResource, onBack: (() -> Unit)? = null) {
     PageScaffold(stringResource(title), onBack = onBack) { insets ->
         Column(Modifier.fillMaxSize().padding(insets).padding(16.dp)) {
             Text(stringResource(Res.string.page_not_built), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            onDone?.let { TextButton(it) { Text(stringResource(Res.string.page_done)) } }
-            next?.let { (label, open) -> TextButton(open) { Text(stringResource(label)) } }
-            settings?.let { TextButton(it) { Text(stringResource(Res.string.page_settings)) } }
         }
     }
 }

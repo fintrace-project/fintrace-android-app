@@ -7,6 +7,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -20,6 +23,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.github.melancholic.fintrace.core.ui.StatusTarget
+import com.github.melancholic.fintrace.feature.manage.WorkspacesSheet
 import org.koin.compose.viewmodel.koinViewModel
 
 // The bars around a tab's page; every other page is a full screen of its own.
@@ -48,15 +52,19 @@ private fun TabTopBar(navigation: NavController) {
     val shell = koinViewModel<ShellViewModel>()
     val workspace by shell.workspace.collectAsStateWithLifecycle()
     val sync by shell.sync.collectAsStateWithLifecycle()
+    val progress by shell.progress.collectAsStateWithLifecycle()
+    var switching by rememberSaveable { mutableStateOf(false) }
     WorkspaceBar(
         workspace = workspace,
         sync = sync,
-        onWorkspaces = { navigation.navigate(WorkspacesRoute) },
+        progress = progress,
+        onWorkspaces = { switching = true },
         onCategories = { navigation.navigate(CategoriesRoute) },
         onRefused = { navigation.navigate(RefusedRoute) },
         onSettings = { navigation.navigate(SettingsRoute) },
         onStatus = { navigation.navigate(routeOf(it)) },
     )
+    if (switching) WorkspacesSheet(onDismiss = { switching = false })
 }
 
 @Composable
@@ -97,7 +105,7 @@ private fun NavController.open(tab: Tab, from: Tab) {
     }
 }
 
-private fun routeOf(target: StatusTarget): Any = when (target) {
+internal fun routeOf(target: StatusTarget): Any = when (target) {
     StatusTarget.SIGN_IN -> WelcomeRoute(signIn = true)
     StatusTarget.CONNECTION -> ConnectionRoute
     StatusTarget.CLOCK -> SettingsRoute

@@ -34,11 +34,17 @@ import com.github.melancholic.fintrace.core.domain.OccurredAt
 import com.github.melancholic.fintrace.core.domain.Operation
 import com.github.melancholic.fintrace.core.domain.OperationId
 import com.github.melancholic.fintrace.core.domain.RecordedBalance
+import com.github.melancholic.fintrace.core.domain.SyncState
 import com.github.melancholic.fintrace.core.fakes.Scenario
 import com.github.melancholic.fintrace.core.ui.FintraceTheme
+import com.github.melancholic.fintrace.core.ui.StatusTarget
 import com.github.melancholic.fintrace.feature.accounts.AccountActions
 import com.github.melancholic.fintrace.feature.accounts.AccountContent
 import com.github.melancholic.fintrace.feature.accounts.AccountState
+import com.github.melancholic.fintrace.feature.manage.ListStage
+import com.github.melancholic.fintrace.feature.manage.WorkspacesActions
+import com.github.melancholic.fintrace.feature.manage.WorkspacesContent
+import com.github.melancholic.fintrace.feature.manage.WorkspacesState
 import kotlinx.datetime.LocalDate
 import org.junit.After
 import org.junit.runner.RunWith
@@ -48,6 +54,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 // The whole app over a FakeWorld, as FakeActivity starts it.
 @OptIn(ExperimentalTestApi::class)
@@ -209,6 +216,76 @@ class ScreensTest {
         open("Operations")
 
         shows("No operations yet")
+    }
+
+    @Test
+    fun `a workspace tapped in the list opens, and another from the sheet of its name`() = app(Scenario.WORKSPACES) {
+        shows("Archived")
+
+        open("Personal")
+        shows("Latest")
+
+        open("Personal")
+        shows("Household")
+        open("Holiday")
+        shows("Nothing here yet")
+    }
+
+    @Test
+    fun `settings are behind the menu of the list`() = app(Scenario.WORKSPACES) {
+        shows("Workspaces")
+        onNodeWithContentDescription("Menu").performClick()
+
+        open("Settings")
+
+        shows("Sign out")
+    }
+
+    @Test
+    fun `a workspace not on the phone does not read as an empty one`() = app(Scenario.NOT_FETCHED) {
+        open("Holiday")
+
+        shows("Getting your ledger")
+    }
+
+    @Test
+    fun `a list not fetched says so, and none is said only when fetched`() = app(Scenario.UNLISTED_OFFLINE) {
+        shows("Connect once to begin")
+        lacks("No workspaces yet")
+    }
+
+    @Test
+    fun `no workspaces`() = app(Scenario.NO_WORKSPACES) {
+        shows("No workspaces yet")
+    }
+
+    @Test
+    fun `a long sync shows how far it is, on the list and over a tab`() = app(Scenario.SYNCING) {
+        shows("Syncing · 1 of 3 workspaces")
+        onNodeWithContentDescription("Syncing").assertExists()
+
+        open("Personal")
+        shows("Latest")
+        shows("Syncing · 1 of 3 workspaces")
+    }
+
+    @Test
+    fun `one workspace to pull is not counted`() = app(Scenario.SYNCING_ONE) {
+        shows("Syncing")
+        lacks("of 1")
+    }
+
+    @Test
+    fun `a list not fetched for want of a sign-in leads to it`() = page { show ->
+        val asked = mutableListOf<StatusTarget>()
+        val state = WorkspacesState.Unlisted(ListStage.SIGN_IN_NEEDED)
+        val actions = WorkspacesActions({}, {}, { asked += it })
+        show { FintraceTheme { WorkspacesContent(state, SyncState(), null, actions, {}, {}) } }
+        lacks("Try again")
+
+        onNodeWithText("Sign in").performClick()
+
+        assertEquals(listOf(StatusTarget.SIGN_IN), asked)
     }
 
     @Composable
