@@ -7,15 +7,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.delete
+import androidx.compose.foundation.text.input.insert
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -24,12 +28,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.github.melancholic.fintrace.core.domain.AmountText
+import com.github.melancholic.fintrace.core.ui.resources.Res
+import com.github.melancholic.fintrace.core.ui.resources.amount_change_sign
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * A large typed figure. It holds what is typed from when it appears on, [onTyped] hearing of each change;
@@ -45,6 +53,7 @@ fun AmountField(
     sign: String = "",
     caption: String? = null,
     autoFocus: Boolean = false,
+    signed: Boolean = false,
 ) {
     val field = rememberTextFieldState(text)
     val separator = remember { decimalSeparator() }
@@ -61,18 +70,34 @@ fun AmountField(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (sign.isNotEmpty()) Text(sign, style = style)
+                // A decimal keyboard has no minus on every phone.
+                if (signed) {
+                    val change = stringResource(Res.string.amount_change_sign)
+                    TextButton(
+                        onClick = {
+                            field.edit { if (asCharSequence().startsWith('-')) delete(0, 1) else insert(0, "-") }
+                            onTyped(field.text.toString())
+                        },
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).semantics { contentDescription = change },
+                    ) {
+                        Text("±", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.headlineSmall)
+                    }
+                }
                 BasicTextField(
                     field,
                     Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = label },
                     textStyle = style,
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     lineLimits = TextFieldLineLimits.SingleLine,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (signed) KeyboardType.DecimalSigned else KeyboardType.Decimal,
+                        imeAction = ImeAction.Done,
+                    ),
                     inputTransformation = InputTransformation {
                         val before = originalText.toString()
                         val next = asCharSequence().toString()
                         if (next != before) {
-                            if (AmountText(before).typed(next).text == next) onTyped(next) else revertAllChanges()
+                            if (AmountText(before, signed).typed(next).text == next) onTyped(next) else revertAllChanges()
                         }
                     },
                     outputTransformation = OutputTransformation {

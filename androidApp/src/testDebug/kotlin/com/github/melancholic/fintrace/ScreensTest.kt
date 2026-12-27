@@ -324,6 +324,26 @@ class ScreensTest {
         shows("Settings")
     }
 
+    @Test
+    fun `the pencil tapped twice opens one form`() = app(Scenario.ORDINARY) {
+        shows("Latest")
+        open("Cash")
+        shows("Record balance")
+        waitForIdle()
+
+        mainClock.autoAdvance = false
+        onNodeWithContentDescription("Edit the account").performClick()
+        mainClock.advanceTimeByFrame()
+        onNodeWithContentDescription("Edit the account").performClick()
+        mainClock.autoAdvance = true
+        waitForIdle()
+        onNodeWithContentDescription("Close").performClick()
+        waitForIdle()
+
+        lacks("Edit account")
+        shows("Record balance")
+    }
+
     private fun category(parentArchived: Boolean = false) = CategoryFormState.Form(
         id = "c",
         editing = !parentArchived,

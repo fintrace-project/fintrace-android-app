@@ -7,6 +7,9 @@ import androidx.lifecycle.SavedStateHandle
 import com.github.melancholic.fintrace.core.domain.Kind
 import com.github.melancholic.fintrace.core.fakes.Scenario
 import com.github.melancholic.fintrace.core.ui.IconPicker
+import com.github.melancholic.fintrace.feature.accounts.AccountFormActions
+import com.github.melancholic.fintrace.feature.accounts.AccountFormContent
+import com.github.melancholic.fintrace.feature.accounts.AccountFormViewModel
 import com.github.melancholic.fintrace.feature.manage.CategoriesActions
 import com.github.melancholic.fintrace.feature.manage.CategoriesContent
 import com.github.melancholic.fintrace.feature.manage.CategoriesState
@@ -17,6 +20,7 @@ import com.github.melancholic.fintrace.feature.manage.CategoryFormViewModel
 import com.github.melancholic.fintrace.feature.manage.CategoryRequest
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.first
+import kotlinx.datetime.LocalTime
 
 @PreviewLightDark
 @Composable
@@ -33,6 +37,14 @@ private fun NewCategory() = Category(edit = false)
 @PreviewLightDark
 @Composable
 private fun EditCategory() = Category(edit = true)
+
+@PreviewLightDark
+@Composable
+private fun NewAccount() = Account(Scenario.ORDINARY)
+
+@PreviewFontScale
+@Composable
+private fun FirstAccount() = Account(Scenario.EMPTY)
 
 @PreviewLightDark
 @Composable
@@ -61,4 +73,11 @@ private fun Category(edit: Boolean) = Preview(
         CategoryFormViewModel(request, ledger, outbox, SavedStateHandle(), MainScope()).state.value
     },
     page = { CategoryFormContent(it, CategoryFormActions({}, {}, {}, {}, {}, {}, {}, {})) },
+)
+
+@Composable
+private fun Account(scenario: Scenario) = Preview(
+    scenario,
+    read = { AccountFormViewModel(null, ledger, outbox, clock, SavedStateHandle(), MainScope()).state.value },
+    page = { AccountFormContent(it, AccountFormActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { LocalTime(12, 0) })) },
 )

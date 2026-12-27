@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_new">New account</string>
+    <string name="account_edit_title">Edit account</string>
+    <string name="account_currency">Currency</string>
+    <string name="account_currency_value">%1$s · %2$s</string>
+    <string name="account_currency_fixed">The currency is fixed once the account exists.</string>
+    <string name="account_currency_search">Search</string>
+    <string name="account_currency_used">Used here</string>
+    <string name="account_currency_all">All</string>
+    <string name="account_currency_none">No currency matches.</string>
+    <string name="account_on_it">On it now</string>
+    <string name="account_on_it_hint">Leave it empty to start from zero. A debt is typed with a minus.</string>
+    <string name="account_now">Now</string>
+    <string name="account_time_on_add">When you press Add</string>
+    <string name="account_date_hint">A balance is never dated later than now.</string>
+    <string name="account_later">That time has not come yet.</string>
+    <string name="account_add">Add account</string>
+    <string name="account_save">Save</string>
+    <string name="account_closes_import">Adding an account closes import for this workspace for good.</string>
+    <string name="account_archived_closed">%1$s is archived, so it cannot be changed.</string>
+    <string name="account_read_only">This workspace is read only.</string>
+</resources>
