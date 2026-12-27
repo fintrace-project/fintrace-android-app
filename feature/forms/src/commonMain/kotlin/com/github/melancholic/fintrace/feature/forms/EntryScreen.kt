@@ -348,12 +348,17 @@ private fun EntryForm(state: EntryState.Form, actions: EntryActions) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Types(state: EntryState.Form, onType: (EntryType) -> Unit) {
+    val colors = SegmentedButtonDefaults.colors(
+        activeContainerColor = MaterialTheme.colorScheme.primary,
+        activeContentColor = MaterialTheme.colorScheme.onPrimary,
+    )
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         state.types.forEachIndexed { index, type ->
             SegmentedButton(
                 selected = type == state.type,
                 onClick = { onType(type) },
                 shape = SegmentedButtonDefaults.itemShape(index, state.types.size),
+                colors = colors,
                 modifier = Modifier.fillMaxHeight(),
                 icon = {},
                 label = {
