@@ -61,6 +61,7 @@
     <string name="first_retry">Try again</string>
     <string name="form_close">Close</string>
     <string name="dialog_cancel">Cancel</string>
+    <string name="amount_change_sign">Change the sign</string>
     <string name="date_now">Now</string>
     <string name="date_time">Time</string>
     <string name="date_set_time">Set the time</string>

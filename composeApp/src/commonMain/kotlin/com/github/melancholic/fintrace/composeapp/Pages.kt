@@ -16,7 +16,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.toRoute
 import com.github.melancholic.fintrace.composeapp.resources.Res
-import com.github.melancholic.fintrace.composeapp.resources.page_account_form
 import com.github.melancholic.fintrace.composeapp.resources.page_balance_form
 import com.github.melancholic.fintrace.composeapp.resources.page_entry_form
 import com.github.melancholic.fintrace.composeapp.resources.page_import
@@ -33,6 +32,7 @@ import com.github.melancholic.fintrace.core.domain.RecordedBalance
 import com.github.melancholic.fintrace.core.domain.Transfer
 import com.github.melancholic.fintrace.core.ui.PageScaffold
 import com.github.melancholic.fintrace.feature.accounts.AccountActions
+import com.github.melancholic.fintrace.feature.accounts.AccountFormScreen
 import com.github.melancholic.fintrace.feature.accounts.AccountScreen
 import com.github.melancholic.fintrace.feature.accounts.AccountsScreen
 import com.github.melancholic.fintrace.feature.feed.FeedScreen
@@ -92,7 +92,7 @@ internal fun Pages(
         }
         navigation<AccountsTab>(startDestination = AccountsRoute) {
             composable<AccountsRoute> {
-                AccountsScreen(openAccount, onAdd = { navigation.navigate(AccountFormRoute()) })
+                AccountsScreen(openAccount, onAdd = { navigation.openForm(AccountFormRoute()) })
             }
             account(navigation, back)
         }
@@ -105,8 +105,8 @@ internal fun Pages(
         }
 
         entryForm(navigation)
-        composable<AccountFormRoute> { Placeholder(Res.string.page_account_form, back) }
         composable<BalanceFormRoute> { Placeholder(Res.string.page_balance_form, back) }
+        accountForm(navigation)
         categoryForm(navigation)
         categories(navigation, back)
         composable<RefusedRoute> { Placeholder(Res.string.page_refused, back) }
@@ -117,7 +117,7 @@ internal fun Pages(
 }
 
 private fun overviewActions(navigation: NavController, onTab: (Tab) -> Unit) = OverviewActions(
-    addAccount = { navigation.navigate(AccountFormRoute()) },
+    addAccount = { navigation.openForm(AccountFormRoute()) },
     importHistory = { navigation.navigate(ImportRoute(it.value)) },
     account = { navigation.navigate(AccountRoute(it.value)) },
     allAccounts = { onTab(Tab.ACCOUNTS) },
@@ -133,8 +133,8 @@ private fun NavGraphBuilder.account(navigation: NavController, back: () -> Unit)
             AccountId(account),
             AccountActions(
                 back = back,
-                edit = { navigation.navigate(AccountFormRoute(FormMode.EDIT, account)) },
                 recordBalance = { navigation.navigate(BalanceFormRoute(account)) },
+                edit = { navigation.openForm(AccountFormRoute(FormMode.EDIT, account)) },
                 entry = { navigation.openForm(editing(it, account)) },
                 // Booked as any operation: the route carries no amount.
                 book = { navigation.openForm(EntryFormRoute(accountId = account)) },
@@ -159,6 +159,17 @@ private fun NavGraphBuilder.entryForm(navigation: NavController) {
         } else {
             EntryScreen(EntryRequest(route.transfer, mode, route.id, route.accountId), close)
         }
+    }
+}
+
+private fun NavGraphBuilder.accountForm(navigation: NavController) {
+    composable<AccountFormRoute> { entry ->
+        val route = entry.toRoute<AccountFormRoute>()
+        AccountFormScreen(
+            accountId = route.id.takeIf { route.mode == FormMode.EDIT },
+            // A second tap on Close must not take the page under the form with it.
+            onClose = { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() },
+        )
     }
 }
 
