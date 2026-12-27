@@ -23,6 +23,7 @@ import com.github.melancholic.fintrace.core.domain.OperationId
 import com.github.melancholic.fintrace.core.domain.Outbox
 import com.github.melancholic.fintrace.core.domain.PhoneClock
 import com.github.melancholic.fintrace.core.domain.RecordedBalance
+import com.github.melancholic.fintrace.core.domain.Refusal
 import com.github.melancholic.fintrace.core.domain.RefusedWrite
 import com.github.melancholic.fintrace.core.domain.Session
 import com.github.melancholic.fintrace.core.domain.SessionState
@@ -33,6 +34,7 @@ import com.github.melancholic.fintrace.core.domain.Totals
 import com.github.melancholic.fintrace.core.domain.Transfer
 import com.github.melancholic.fintrace.core.domain.TransferContent
 import com.github.melancholic.fintrace.core.domain.TransferId
+import com.github.melancholic.fintrace.core.domain.Workspace
 import com.github.melancholic.fintrace.core.domain.WorkspaceCreation
 import com.github.melancholic.fintrace.core.domain.WorkspaceDraft
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
@@ -115,7 +117,10 @@ class FakeWorld(
         override suspend fun discard(id: WriteId) = settle(id, sent = false)
 
         private fun settle(id: WriteId, sent: Boolean) {
-            val settled = refusedWrites.value.filter { it.id == id || it.waitsFor == id }
+            val held = mutableSetOf(id)
+            // One through another: a category under a refused category, then its expense.
+            refusedWrites.value.sortedBy { it.id.seq }.forEach { if (it.waitsFor in held) held += it.id }
+            val settled = refusedWrites.value.filter { it.id in held }
             refusedWrites.update { it - settled.toSet() }
             syncState.update {
                 it.copy(waiting = it.waiting + if (sent) settled.size else 0, refused = it.refused - settled.size)
@@ -185,6 +190,22 @@ class FakeWorld(
         override fun at(picked: LocalDateTime) = OccurredAt.of(picked, NOW.offset)
 
         override val today = MutableStateFlow(NOW.day)
+    }
+
+    // Among the refused writes, as a sync would leave one. [workspace] is the open one unless said.
+    fun refuse(
+        write: Write,
+        code: String,
+        field: String? = null,
+        workspace: Workspace? = null,
+        waitsFor: WriteId? = null,
+    ): WriteId {
+        val id = WriteId((refusedWrites.value.maxOfOrNull { it.id.seq } ?: 0) + 1)
+        val of = workspace ?: checkNotNull(books.value.of(open.value)).workspace
+        val refusal = Refusal(code, setOfNotNull(field), traceId = "trace-${id.seq}")
+        refusedWrites.update { it + RefusedWrite(id, of, write, NOW.instant, refusal, waitsFor, waiting = 0) }
+        syncState.update { it.copy(refused = it.refused + 1) }
+        return id
     }
 
     private fun entries() = books.value.flatMap { it.entries }

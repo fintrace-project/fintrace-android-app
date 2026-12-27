@@ -170,7 +170,16 @@ class FakeWorldTest {
 
         world.outbox.resend(first.id)
 
-        assertEquals(listOf("CATEGORY_ARCHIVED", "ANCHOR_ORDER"), world.outbox.refused().first().map { it.refusal.code })
+        assertEquals(listOf(4L, 5L, 6L, 7L, 8L, 9L), world.outbox.refused().first().map { it.id.seq })
+    }
+
+    @Test
+    fun `a refused category takes along what was made inside it, and what is in that`() = runTest {
+        val world = FakeWorld(Scenario.REFUSED)
+
+        world.outbox.discard(WriteId(6))
+
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L, 9L), world.outbox.refused().first().map { it.id.seq })
     }
 
     @Test
@@ -184,7 +193,7 @@ class FakeWorldTest {
         assertEquals(listOf<Write>(corrected), world.submitted.value)
         assertNull(world.outbox.refused(balance.id))
         world.outbox.discard(WriteId(1))
-        assertEquals(1, world.outbox.refused().first().size)
+        assertEquals(5, world.outbox.refused().first().size)
     }
 
     @Test
@@ -198,17 +207,17 @@ class FakeWorldTest {
             assertEquals(waiting + refused, world.localData.unsettled())
         }
 
-        assertCounts(waiting = 0, refused = 5)
+        assertCounts(waiting = 0, refused = 9)
         world.outbox.submit(home, Write.ArchiveAccount(world.accounts().first().id))
-        assertCounts(waiting = 1, refused = 5)
+        assertCounts(waiting = 1, refused = 9)
         world.outbox.resend(WriteId(1))
-        assertCounts(waiting = 4, refused = 2)
-        world.outbox.correct(WriteId(5), world.outbox.refused().first().last().write)
-        assertCounts(waiting = 5, refused = 1)
+        assertCounts(waiting = 4, refused = 6)
+        world.outbox.correct(WriteId(9), world.outbox.refused().first().last().write)
+        assertCounts(waiting = 5, refused = 5)
         world.outbox.discard(WriteId(4))
-        assertCounts(waiting = 5, refused = 0)
+        assertCounts(waiting = 5, refused = 4)
         world.outbox.discard(WriteId(4))
-        assertCounts(waiting = 5, refused = 0)
+        assertCounts(waiting = 5, refused = 4)
         world.localData.erase()
         assertCounts(waiting = 0, refused = 0)
     }
