@@ -64,7 +64,7 @@ class CorePullTest {
         assertEquals(Amount(1_005_000), seen.accounts[1].balance.amount)
         assertEquals(listOf("Expenses", "Groceries"), seen.categories)
         assertEquals(listOf("o1", "t1"), ids())
-        assertEquals(Amount(4_800_000), seen.recorded.single().value)
+        assertEquals(listOf(Amount(5_700_000), Amount(505_000)), seen.recorded.map { it.value })
         assertEquals(listOf(Money(Amount(6_005_000), "EUR")), seen.totals?.value?.byCurrency)
         assertEquals("2027-02-03T07:00:00Z", phone.workspaces().single().pulledAt.toString())
     }
