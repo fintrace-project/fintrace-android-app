@@ -33,12 +33,18 @@ val dataModule: Module = module {
     single { LocalCopyHealth() }
     single { LocalStore(get(), get(), get<DataScope>().scope, health = get()) }
     single<Ledger> { LocalLedger(get(), get()) }
-    single<Outbox> { LocalOutbox(get()) }
+    single<Outbox> {
+        LocalOutbox(get()) {
+            get<Sync>().request()
+            get<BackgroundWork>().ask(newWrite = true)
+        }
+    }
+    single { BackgroundReplay(get(), get()) }
     single<Statistics> { LocalStatistics(get()) }
     single<LocalData> { DeviceData(get()) }
     single<Sync> {
         val zone = { TimeZoneContext.System.currentTimeZone().id }
         val pull = CorePull(get(), get(), get(), get(), get(), get<CoreEngine>().engine, zone)
-        LocalSync(pull, get(), get<DataScope>().scope)
+        LocalSync(pull, get(), get<DataScope>().scope, background = get())
     }
 }

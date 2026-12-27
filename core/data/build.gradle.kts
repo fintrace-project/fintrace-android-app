@@ -15,6 +15,7 @@ kotlin {
             implementation(libs.sqldelight.coroutines)
         }
         androidMain.dependencies {
+            implementation(libs.androidx.work.runtime)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.sqldelight.android.driver)
         }
@@ -26,6 +27,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
         getByName("androidHostTest").dependencies {
+            implementation(libs.androidx.work.testing)
             implementation(libs.ktor.client.mock)
             implementation(libs.robolectric)
             implementation(libs.sqldelight.jvm.driver)

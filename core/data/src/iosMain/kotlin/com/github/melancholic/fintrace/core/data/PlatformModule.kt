@@ -8,6 +8,8 @@ import org.koin.dsl.module
 
 internal actual val platformModule: Module = module {
     single { CoreEngine(Darwin.create()) }
+    // Sent when the app comes to the foreground.
+    single<BackgroundWork> { BackgroundWork {} }
     single<DatabaseFiles> {
         object : DatabaseFiles {
             override fun open(userId: String) = NativeSqliteDriver(databaseSchema, databaseFile(userId))

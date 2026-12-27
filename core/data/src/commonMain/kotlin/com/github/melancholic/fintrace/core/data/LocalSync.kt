@@ -6,8 +6,10 @@ import com.github.melancholic.fintrace.core.domain.Sync
 import com.github.melancholic.fintrace.core.domain.SyncState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 private data class Counts(
     val waiting: Int = 0,
@@ -37,8 +40,9 @@ private fun Stopped.disproved() = this == Stopped.SignInNeeded || this == Stoppe
 internal class LocalSync(
     private val pull: CorePull,
     private val store: LocalStore,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val time: Clock = Clock.System,
+    private val background: BackgroundWork = BackgroundWork {},
 ) : Sync {
     private val current = MutableStateFlow(SyncState())
     override val state = current.asStateFlow()
@@ -121,6 +125,21 @@ internal class LocalSync(
             passes.update { it + 1 }
             current.update { it.copy(activity = SyncState.Activity.IDLE, pulled = null) }
         }
-        current.value
+        current.value.also { again(it) }
+    }
+
+    private var waitingForClock: Job? = null
+
+    private suspend fun again(state: SyncState) {
+        waitingForClock?.cancel()
+        val until = (state.stopped as? Stopped.Until)?.time
+        if (until != null) {
+            waitingForClock = scope.launch {
+                // Core's `Date` is cut to the second.
+                delay(until - time.now() + 1.seconds)
+                request()
+            }
+        }
+        if (state.isWorthRetrying) guarded("background") { background.ask(newWrite = false) }
     }
 }
