@@ -20,6 +20,9 @@ WHERE r.layer = 1 OR NOT EXISTS (SELECT 1 FROM account_row l WHERE l.id = r.id A
 insertRow:
 INSERT INTO account_row VALUES ?;
 
+putRow:
+INSERT OR REPLACE INTO account_row VALUES ?;
+
 accounts:
 SELECT a.id, a.name, a.currency, a.icon, a.archived, a.touched_at, a.pending,
        a.balance AS core_balance,

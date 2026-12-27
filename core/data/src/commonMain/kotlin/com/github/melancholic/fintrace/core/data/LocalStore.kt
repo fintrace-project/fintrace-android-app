@@ -84,8 +84,19 @@ internal class LocalStore(
         opened?.takeIf { it.userId == user } ?: run {
             opened?.close()
             opened = null
-            LocalFile(user, files.open(user), dispatcher).also { opened = it }
+            LocalFile(user, driver(user), dispatcher).also { opened = it }
         }
+    }
+
+    private fun driver(user: String): SqlDriver {
+        val driver = files.open(user)
+        try {
+            LocalDatabase(driver).run { transaction { rebuildAll() } }
+        } catch (e: Exception) {
+            // A full disk, for one. The layer stored last is whole; a damaged file fails again on the first read.
+            logFailure("rebuild", e)
+        }
+        return driver
     }
 
     // Answers at once and again after every change; `empty` while there is no file.

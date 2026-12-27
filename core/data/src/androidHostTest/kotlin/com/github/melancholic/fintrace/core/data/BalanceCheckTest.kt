@@ -1,11 +1,15 @@
 package com.github.melancholic.fintrace.core.data
 
-import com.github.melancholic.fintrace.core.data.db.Balance_effect
-import com.github.melancholic.fintrace.core.data.db.Entry_row
 import com.github.melancholic.fintrace.core.data.db.Queued_write
+import com.github.melancholic.fintrace.core.domain.AccountId
 import com.github.melancholic.fintrace.core.domain.Amount
 import com.github.melancholic.fintrace.core.domain.Balance
+import com.github.melancholic.fintrace.core.domain.CategoryId
+import com.github.melancholic.fintrace.core.domain.Kind
 import com.github.melancholic.fintrace.core.domain.OccurredAt
+import com.github.melancholic.fintrace.core.domain.OperationContent
+import com.github.melancholic.fintrace.core.domain.OperationId
+import com.github.melancholic.fintrace.core.domain.Write
 import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -116,15 +120,17 @@ class BalanceCheckTest {
     fun `rows of queued writes are not compared with Core`() {
         phone.pass()
         phone.database {
-            val at = OccurredAt.parse(MOMENT)
-            queuedWriteQueries.insertRow(Queued_write(1, "w1", "operation.create", "o9", 1, "{}", 0, "WAITING", null))
-            balanceEffectQueries.insertRow(Balance_effect(1, "card"))
-            entryRowQueries.insertRow(
-                Entry_row(
-                    1, "o9", "NONE", "w1", "card", "EXPENSE", "groceries", -100_000, at.epochMicros, 7_200,
-                    at.day.toString(), null, null, 1, 0,
-                ),
+            val content = OperationContent(
+                AccountId("card"),
+                CategoryId("groceries"),
+                Kind.EXPENSE,
+                Amount(100_000),
+                OccurredAt.parse(MOMENT),
+                null,
             )
+            val write = Write.CreateOperation(OperationId("o9"), content).stored()
+            queuedWriteQueries.insertRow(Queued_write(1, "w1", write.type, write.entityId, 1, write.payload, 0, "WAITING", null))
+            rebuild("w1")
         }
         core.workspace().version++
         phone.pass()

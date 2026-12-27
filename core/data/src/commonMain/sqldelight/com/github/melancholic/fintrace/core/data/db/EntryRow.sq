@@ -29,6 +29,9 @@ WHERE r.removed = 0
 insertRow:
 INSERT INTO entry_row VALUES ?;
 
+putRow:
+INSERT OR REPLACE INTO entry_row VALUES ?;
+
 workspaceFeed:
 SELECT e.id, e.side, e.kind, e.amount, e.occurred_at, e.offset_seconds, e.local_day, e.comment, e.rate, e.pending,
        a.id AS account_id, a.name AS account_name, a.currency, a.icon AS account_icon,
@@ -61,6 +64,10 @@ FROM anchor n
 WHERE n.account_id = :account
 ORDER BY 6 DESC, 2 DESC, 1 DESC
 LIMIT :limit;
+
+-- One for an operation, two for a transfer.
+rowsOf:
+SELECT * FROM entry WHERE id = ?;
 
 -- workspaceFeed's row for one operation or transfer.
 byId:
