@@ -84,6 +84,7 @@ private class Copy(
     val anchors: List<Anchor_row>,
     val entries: Collection<Entry_row>,
     val totals: Answer,
+    val balances: Map<String, Long>,
 )
 
 private class Answer(
@@ -104,6 +105,8 @@ internal class CorePull(
     private val zone: () -> String,
     private val time: Clock = Clock.System,
 ) {
+    private val balanceCheck = BalanceCheck()
+
     // Named in the log when something unexpected happens.
     private var stage = ""
 
@@ -240,14 +243,15 @@ internal class CorePull(
             if (stale) {
                 keep(row, fetch(workspace))
             } else if (row.balances_day != today) {
-                refresh(workspace)
+                refresh(row, workspace)
             }
         }
 
         private suspend fun fetch(workspace: WorkspaceResponse): Copy {
             val id = workspace.id
             val accounts = ask({ accounts.getAccount1(id, includeArchived = true) }) { it.items }
-            val balances = balances(id)
+            val answered = balances(id)
+            val balances = reading { answered.mapValues { it.value.toTenThousandths() } }
             val categories = ask({ categories.getAllCategories(id, includeArchived = true) }) { answer ->
                 answer.items.map { it.row() }
             }
@@ -255,7 +259,8 @@ internal class CorePull(
                 ask({ anchors.getAllBalanceAnchors(id, account.id) }) { answer -> answer.items.map { it.row() } }
             }
             return Copy(
-                accounts = reading { accounts.map { it.row(balances[it.id]) } },
+                accounts = reading { accounts.map { it.row(answered[it.id]) } },
+                balances = balances,
                 categories = categories,
                 anchors = anchors,
                 entries = entries(id),
@@ -309,13 +314,13 @@ internal class CorePull(
             copy.anchors.forEach { anchorRowQueries.insertRow(it) }
             copy.entries.forEach { entryRowQueries.insertRow(it) }
             keepTotals(row.id, copy.totals.parameters, copy.totals.body, now())
-            workspaceQueries.setPulled(row.version, row.touched_at, today, now(), row.id)
+            val again = balanceCheck.asksForPull(this, row, today, copy.balances)
+            workspaceQueries.setPulled(row.version.takeUnless { again }, row.touched_at, today, now(), row.id)
             queuedWriteQueries.deleteLanded(row.id)
-            // 7.5b checks the balance query against Core's figures here, while the views read layer 0 alone.
             rebuild(row.id)
         }
 
-        private suspend fun refresh(workspace: WorkspaceResponse) {
+        private suspend fun refresh(row: Workspace, workspace: WorkspaceResponse) {
             val answered = balances(workspace.id)
             val balances = reading { answered.mapValues { it.value.toTenThousandths() } }
             val totals = totals(workspace)
@@ -325,6 +330,9 @@ internal class CorePull(
                 }
                 keepTotals(workspace.id, totals.parameters, totals.body, now())
                 workspaceQueries.setBalancesDay(today, workspace.id)
+                if (balanceCheck.asksForPull(this, row, today, balances)) {
+                    workspaceQueries.setPulled(null, row.pulled_touched_at, today, row.pulled_at, row.id)
+                }
                 rebuild(workspace.id)
             }
         }
