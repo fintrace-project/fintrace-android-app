@@ -192,7 +192,9 @@ private fun OperationRow(
         icon = {
             Box {
                 EntityIcon(operation.category.id.value, operation.category.name, operation.category.icon)
-                if (own == null) AccountBadge(operation.account, fill, Modifier.align(Alignment.BottomEnd))
+                if (own == null) {
+                    with(operation.account) { AccountBadge(id.value, name, icon, fill, Modifier.align(Alignment.BottomEnd)) }
+                }
             }
         },
         title = { Title(operation.category.name) },
@@ -383,18 +385,21 @@ private fun Figure(
 
 // The account on the corner of its category's picture, ringed in the row's colour.
 @Composable
-private fun AccountBadge(
-    account: AccountRef,
+fun AccountBadge(
+    id: String,
+    name: String,
+    icon: String?,
     ring: Color,
-    modifier: Modifier
+    modifier: Modifier = Modifier
 ) {
     Box(modifier.offset(6.dp, 6.dp).background(ring, BADGE_SHAPE).padding(1.5.dp)) {
-        EntityIcon(account.id.value, account.name, account.icon, size = 20.dp)
+        EntityIcon(id, name, icon, size = 20.dp)
     }
 }
 
+// A picture for what has no colour of its own.
 @Composable
-private fun PlainIcon(icon: DrawableResource) {
+fun PlainIcon(icon: DrawableResource) {
     Box(
         Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small),
         contentAlignment = Alignment.Center,
