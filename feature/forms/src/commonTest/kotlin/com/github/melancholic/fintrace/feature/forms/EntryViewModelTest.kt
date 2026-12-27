@@ -598,6 +598,103 @@ class EntryViewModelTest {
         assertEquals(entry.at, (written() as Write.ReviseOperation).content.at)
     }
 
+    // The ledger after another phone's edit of one entry.
+    private fun changed(entry: Operation?) = object : Ledger by world.ledger {
+        override suspend fun operation(id: OperationId) = entry
+    }
+
+    @Test
+    fun `an edit restored over an entry changed meanwhile writes nothing by itself`() = runTest {
+        val entry = operation("With friends")
+        val saved = SavedStateHandle()
+        form(editing(entry), saved)
+        val newer = entry.copy(amount = Amount(990_000), at = OccurredAt.parse("2027-01-01T08:00:00+01:00"), comment = "Newer")
+
+        val second = form(editing(entry), saved, changed(newer))
+        second.save()
+
+        assertTrue(second.done.value)
+        assertTrue(world.submitted.value.isEmpty())
+    }
+
+    @Test
+    fun `an edit restored over an entry changed meanwhile keeps what it started from`() = runTest {
+        val entry = operation("With friends")
+        val saved = SavedStateHandle()
+        form(editing(entry), saved).amount("31")
+        val newer = entry.copy(at = OccurredAt.parse("2027-01-01T08:00:00+01:00"), comment = "Newer")
+
+        val second = form(editing(entry), saved, changed(newer))
+        second.save()
+
+        val content = (written() as Write.ReviseOperation).content
+        assertEquals(entry.at to "With friends", content.at to content.comment)
+    }
+
+    @Test
+    fun `an edit restored after its entry was deleted says so`() = runTest {
+        val entry = operation("With friends")
+        val saved = SavedStateHandle()
+        form(editing(entry), saved).amount("31")
+
+        val second = form(editing(entry), saved, changed(null))
+        second.save()
+
+        assertEquals(EntryState.Gone, second.state.value)
+        assertTrue(world.submitted.value.isEmpty())
+    }
+
+    @Test
+    fun `an entry found gone on saving stays gone whatever changes after`() = runTest {
+        val entry = operation("With friends")
+        var there: Operation? = entry
+        val ledger = object : Ledger by world.ledger {
+            override suspend fun operation(id: OperationId) = there
+        }
+        val model = form(editing(entry), ledger = ledger)
+        model.amount("31")
+        there = null
+
+        model.save()
+        assertEquals(EntryState.Gone, model.state.value)
+        phone.moveTo(LocalDateTime(2027, 2, 4, 10, 0))
+        model.checkToday()
+
+        assertEquals(EntryState.Gone, model.state.value)
+        assertTrue(world.submitted.value.isEmpty())
+    }
+
+    @Test
+    fun `an edit saved, restored and put back is written`() = runTest {
+        val entry = operation("With friends")
+        val saved = SavedStateHandle()
+        val first = form(editing(entry), saved)
+        val before = first.filled().amount
+        first.amount("31")
+        first.save()
+
+        val second = form(editing(entry), saved)
+        second.amount(before)
+        second.save()
+
+        val last = world.submitted.value.last() as Write.ReviseOperation
+        assertEquals(2, world.submitted.value.size)
+        assertEquals(entry.amount, last.content.amount)
+    }
+
+    @Test
+    fun `a new entry saved before the app was killed is not offered again`() = runTest {
+        val entry = operation("With friends")
+        val saved = SavedStateHandle()
+        form(saved = saved).amount("31")
+        val ledger = object : Ledger by world.ledger {
+            override suspend fun operation(id: OperationId) = entry.copy(id = id)
+        }
+
+        assertTrue(form(saved = saved, ledger = ledger).done.value)
+        assertTrue(world.submitted.value.isEmpty())
+    }
+
     @Test
     fun `the route's arguments are not taken for a draft`() = runTest {
         val entry = operation("With friends")

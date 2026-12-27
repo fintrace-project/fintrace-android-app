@@ -60,9 +60,10 @@ class EntryViewModel(
     val done: StateFlow<Boolean> = mutableDone
 
     private val draft = MutableStateFlow<Draft?>(null)
-    private var original: FeedItem? = null
+    private var original: Original? = null
     private var writing = false
     private val failed = MutableStateFlow(false)
+    private val gone = MutableStateFlow(false)
 
     // The phone's today may lag behind its clock, after the device slept.
     private val todayChecks = MutableStateFlow(0)
@@ -82,12 +83,19 @@ class EntryViewModel(
         workspaceId = workspace.id
         val restored = Draft.restore(saved)
         val mode = restored?.mode ?: request.mode
+        // Saved just before the app was killed.
+        if (restored != null && mode != EntryMode.EDIT && isThere(restored.id)) {
+            mutableDone.value = true
+            return
+        }
         val source = if (request.id != null && (restored == null || mode == EntryMode.EDIT)) read(request.id) else null
         if (source == null && request.id != null && (restored == null || mode == EntryMode.EDIT)) {
             mutableState.value = EntryState.Gone
             return
         }
-        if (mode == EntryMode.EDIT) original = source
+        if (mode == EntryMode.EDIT && source != null) {
+            original = restored?.let { Original.restore(saved) } ?: Original.of(source)?.also { it.save(saved) }
+        }
         val accounts = ledger.accounts(workspace.id).first()
         val categories = ledger.categories(workspace.id).first()
         draft.value = restored ?: newDraft(accounts, categories, source)
@@ -99,10 +107,16 @@ class EntryViewModel(
             combine(clock.today, todayChecks) { _, _ -> clock.now().day },
             ::stateOf,
         )
-        combine(form, failed) { state, failed ->
-            if (state is EntryState.Form) state.copy(failed = failed) else state
+        combine(form, failed, gone) { state, failed, gone ->
+            when {
+                gone -> EntryState.Gone
+                state is EntryState.Form -> state.copy(failed = failed)
+                else -> state
+            }
         }.collect { mutableState.value = it }
     }
+
+    private suspend fun isThere(id: String) = ledger.operation(OperationId(id)) != null || ledger.transfer(TransferId(id)) != null
 
     private suspend fun read(id: String): FeedItem? =
         if (request.transfer) ledger.transfer(TransferId(id)) else ledger.operation(OperationId(id))
@@ -177,7 +191,7 @@ class EntryViewModel(
     ): EntryState {
         if (!workspace.writable) return EntryState.Closed.Workspace
         val editing = draft.mode == EntryMode.EDIT
-        val closed = original?.takeIf { editing }?.accountIds.orEmpty()
+        val closed = original?.takeIf { editing }?.accounts.orEmpty()
             .firstNotNullOfOrNull { id -> accounts.find { it.id == id && it.archived } }
         if (closed != null) return EntryState.Closed.ArchivedAccount(closed.name)
         val live = accounts.filterNot { it.archived }
@@ -202,7 +216,7 @@ class EntryViewModel(
         return EntryState.Form(
             type = draft.type,
             types = when {
-                editing && original is Transfer -> listOf(EntryType.TRANSFER)
+                editing && original?.transfer != null -> listOf(EntryType.TRANSFER)
                 editing || live.size < 2 -> listOf(EntryType.EXPENSE, EntryType.INCOME)
                 else -> EntryType.entries
             },
@@ -229,9 +243,9 @@ class EntryViewModel(
 
     // A transfer of one currency whose two sides differ keeps both figures while its accounts stay.
     private fun split(account: AccountId, target: AccountId): Boolean {
-        val edited = original as? Transfer ?: return false
+        val edited = original?.transfer ?: return false
         return edited.source.amount != edited.target.amount &&
-            setOf(edited.source.account.id, edited.target.account.id) == setOf(account, target)
+            setOf(edited.source.accountId, edited.target.accountId) == setOf(account, target)
     }
 
     // Those used last; the chosen one always among them.
@@ -352,10 +366,13 @@ class EntryViewModel(
         once {
             val edited = original
             if (edited != null && read(draft.id) == null) {
-                mutableState.value = EntryState.Gone
+                gone.value = true
                 return@once
             }
-            if (edited == null || !unchanged(write, edited)) submit(write)
+            if (write != edited?.write) {
+                submit(write)
+                if (edited != null) Original(write).save(saved)
+            }
             mutableDone.value = true
         }
     }
@@ -366,9 +383,8 @@ class EntryViewModel(
         once {
             // Already gone: there is nothing to cancel.
             if (read(draft.id) != null) {
-                submit(
-                    if (edited is Transfer) Write.CancelTransfer(edited.id) else Write.CancelOperation(OperationId(draft.id)),
-                )
+                val isTransfer = edited.transfer != null
+                submit(if (isTransfer) Write.CancelTransfer(TransferId(draft.id)) else Write.CancelOperation(OperationId(draft.id)))
             }
             mutableDone.value = true
         }
@@ -397,7 +413,7 @@ class EntryViewModel(
         val account = checkNotNull(form.account).id
         val amount = checkNotNull(AmountText(draft.amount).amount)
         val at = at(draft)
-        val comment = draft.comment.takeIf { it == original?.note } ?: draft.comment.trim().ifEmpty { null }
+        val comment = draft.comment.takeIf { it == original?.comment } ?: draft.comment.trim().ifEmpty { null }
         val editing = draft.mode == EntryMode.EDIT
         val kind = draft.type.kind
         return if (kind != null) {
@@ -424,25 +440,6 @@ class EntryViewModel(
         else -> clock.at(LocalDateTime.parse(draft.date))
     }
 
-    private fun unchanged(write: Write, edited: FeedItem) = when (write) {
-        is Write.ReviseOperation ->
-            edited is Operation &&
-                write.content == with(edited) { OperationContent(account.id, category.id, kind, amount, at, comment) }
-
-        is Write.ReviseTransfer ->
-            edited is Transfer &&
-                write.content == with(edited) {
-                    TransferContent(
-                        TransferContent.Leg(source.account.id, source.amount),
-                        TransferContent.Leg(target.account.id, target.amount),
-                        at,
-                        comment,
-                    )
-                }
-
-        else -> false
-    }
-
     private fun positive(text: String) = (AmountText(text).amount?.tenThousandths ?: 0) > 0
 }
 
@@ -453,18 +450,4 @@ internal val EntryType.kind: Kind?
         EntryType.EXPENSE -> Kind.EXPENSE
         EntryType.INCOME -> Kind.INCOME
         EntryType.TRANSFER -> null
-    }
-
-private val FeedItem.accountIds: List<AccountId>
-    get() = when (this) {
-        is Operation -> listOf(account.id)
-        is Transfer -> listOf(source.account.id, target.account.id)
-        else -> emptyList()
-    }
-
-private val FeedItem.note: String?
-    get() = when (this) {
-        is Operation -> comment
-        is Transfer -> comment
-        else -> null
     }
