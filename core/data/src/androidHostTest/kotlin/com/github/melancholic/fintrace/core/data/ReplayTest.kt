@@ -9,8 +9,10 @@ import com.github.melancholic.fintrace.core.domain.CategoryId
 import com.github.melancholic.fintrace.core.domain.InitialBalance
 import com.github.melancholic.fintrace.core.domain.Kind
 import com.github.melancholic.fintrace.core.domain.OccurredAt
+import com.github.melancholic.fintrace.core.domain.Operation
 import com.github.melancholic.fintrace.core.domain.OperationContent
 import com.github.melancholic.fintrace.core.domain.OperationId
+import com.github.melancholic.fintrace.core.domain.RecordedBalance
 import com.github.melancholic.fintrace.core.domain.Refusal
 import com.github.melancholic.fintrace.core.domain.SessionState
 import com.github.melancholic.fintrace.core.domain.Stopped
@@ -69,6 +71,26 @@ class ReplayTest {
     private fun deleted(id: String) = Write.CancelOperation(OperationId(id))
 
     private fun recorded(id: String, time: OccurredAt = at) = Write.RecordBalance(AnchorId(id), AccountId("card"), Amount(70_000), time)
+
+    @Test
+    fun `an entry one microsecond before a balance keeps it through the queue, the feed and the request`() {
+        val before = OccurredAt(at.epochMicros - 1, at.offset)
+        val content = OperationContent(AccountId("card"), CategoryId("groceries"), Kind.EXPENSE, Amount(10_000), before, null)
+
+        submit(recorded("b9"), Write.CreateOperation(OperationId("o9"), content))
+
+        val queued = rows().map { readWrite(it.format.toInt(), it.payload) }
+        assertEquals(before, (queued.last() as Write.CreateOperation).content.at)
+        val shown = runBlocking { LocalLedger(phone.store, TestClock()).feed(AccountId("card"), 50).first().items }
+        val balance = shown.indexOfFirst { (it as? RecordedBalance)?.id == AnchorId("b9") }
+        val entry = shown.indexOfFirst { (it as? Operation)?.id == OperationId("o9") }
+        assertTrue(balance in 0..<entry, "$shown")
+
+        phone.pass()
+
+        assertTrue(before.toString().contains(".999999"))
+        assertTrue(before.toString() in core.sent.last().body)
+    }
 
     private fun rows(): List<Queued_write> = phone.database {
         (queuedWriteQueries.applicable("w1").executeAsList() + queuedWriteQueries.refusedWrites().executeAsList()).sortedBy { it.seq }
