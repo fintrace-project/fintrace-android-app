@@ -28,7 +28,7 @@ import kotlinx.datetime.LocalDate
 
 /**
  * A feed by days, with what is planned folded into one line above the rest.
- * [own] is the account whose feed it is, as in [FeedRow]. A recorded balance is not opened.
+ * [own] is the account whose feed it is, as in [FeedRow]. A recorded balance and its difference open [onBalance].
  */
 @Composable
 fun FeedList(
@@ -41,7 +41,8 @@ fun FeedList(
     modifier: Modifier = Modifier,
     own: AccountId? = null,
     onOpen: ((FeedItem) -> Unit)? = null,
-    onBook: ((RecordedBalance) -> Unit)? = null,
+    onBalance: ((RecordedBalance) -> Unit)? = null,
+    bookable: (RecordedBalance) -> Boolean = { false },
     header: (@Composable () -> Unit)? = null,
 ) {
     var plannedOpen by rememberSaveable { mutableStateOf(false) }
@@ -51,12 +52,14 @@ fun FeedList(
             DayPanel(day, today) {
                 ofDay.forEach { entry ->
                     val balance = entry as? RecordedBalance
+                    val openBalance: (() -> Unit)? = balance?.let { onBalance?.let { open -> { open(balance) } } }
                     FeedRow(
                         entry,
                         today,
                         own = own,
-                        onOpen = onOpen?.takeIf { balance == null }?.let { open -> { open(entry) } },
-                        onBook = balance?.let { onBook?.let { book -> { book(balance) } } },
+                        onOpen = openBalance ?: onOpen?.takeIf { balance == null }?.let { open -> { open(entry) } },
+                        onBook = openBalance,
+                        bookable = balance != null && bookable(balance),
                     )
                 }
             }

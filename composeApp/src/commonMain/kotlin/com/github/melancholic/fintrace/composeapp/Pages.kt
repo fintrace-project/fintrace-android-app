@@ -158,7 +158,7 @@ private fun NavGraphBuilder.account(navigation: NavController, back: () -> Unit)
                 recordBalance = { navigation.openForm(BalanceFormRoute(account)) },
                 entry = { navigation.openForm(editing(it, account)) },
                 book = {
-                    booked = it.id.value
+                    booked = it.value
                     opening = newId()
                 },
             ),

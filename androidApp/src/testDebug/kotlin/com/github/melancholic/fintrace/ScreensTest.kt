@@ -31,6 +31,7 @@ import com.github.melancholic.fintrace.core.domain.AccountRef
 import com.github.melancholic.fintrace.core.domain.Amount
 import com.github.melancholic.fintrace.core.domain.AnchorId
 import com.github.melancholic.fintrace.core.domain.Balance
+import com.github.melancholic.fintrace.core.domain.Booking
 import com.github.melancholic.fintrace.core.domain.Category
 import com.github.melancholic.fintrace.core.domain.CategoryId
 import com.github.melancholic.fintrace.core.domain.CategoryRef
@@ -46,7 +47,10 @@ import com.github.melancholic.fintrace.core.ui.FintraceTheme
 import com.github.melancholic.fintrace.core.ui.StatusTarget
 import com.github.melancholic.fintrace.feature.accounts.AccountActions
 import com.github.melancholic.fintrace.feature.accounts.AccountContent
+import com.github.melancholic.fintrace.feature.accounts.AccountPageActions
 import com.github.melancholic.fintrace.feature.accounts.AccountState
+import com.github.melancholic.fintrace.feature.accounts.BalanceSheetContent
+import com.github.melancholic.fintrace.feature.accounts.OpenBalance
 import com.github.melancholic.fintrace.feature.manage.CategoryFormActions
 import com.github.melancholic.fintrace.feature.manage.CategoryFormContent
 import com.github.melancholic.fintrace.feature.manage.CategoryFormState
@@ -346,6 +350,23 @@ class ScreensTest {
     }
 
     @Test
+    fun `a difference is booked from its account's page`() = app(Scenario.ORDINARY) {
+        shows("Latest")
+        open("Cash")
+        open("Not accounted for")
+        onNodeWithText("The entries said", substring = true).assertExists()
+
+        onNode(BOOK).performClick()
+        waitUntil(timeoutMillis = TIMEOUT) {
+            onAllNodesWithText("Where did", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        onNode(BOOK).performClick()
+
+        waitUntil(timeoutMillis = TIMEOUT) { onAllNodesWithText("Where did", substring = true).fetchSemanticsNodes().isEmpty() }
+        lacks("Book it as an operation")
+    }
+
+    @Test
     fun `a balance is recorded from its account's page`() = app(Scenario.ORDINARY) {
         shows("Latest")
         open("Cash")
@@ -356,6 +377,17 @@ class ScreensTest {
         onNode(hasText("Record balance") and hasClickAction()).performClick()
 
         shows("1 pending")
+    }
+
+    @Test
+    fun `the delete question names no difference which may be stale`() = page { show ->
+        val balance = RecordedBalance(AnchorId("b"), REF, Amount(600_000), Amount(-123_400), at("2027-02-01T21:00:00+02:00"), true, false)
+        val opened = OpenBalance(balance, balance.copy(id = AnchorId("a")), Amount(723_400), true, Booking.Stale)
+        show { FintraceTheme { BalanceSheetContent(opened, LocalDate(2027, 2, 3), false, {}, {}, startAsking = true) } }
+
+        shows("Delete this balance?")
+
+        lacks("accounted for")
     }
 
     private fun category(parentArchived: Boolean = false) = CategoryFormState.Form(
@@ -402,7 +434,9 @@ class ScreensTest {
     private fun AccountPage(planned: List<FeedItem>, past: List<FeedItem>) {
         val account = Account(REF.id, "Card", "EUR", null, false, Balance(Amount(0), false, 0), null, false)
         val state = AccountState.Loaded(account, true, LocalDate(2027, 2, 3), planned, past, false)
-        FintraceTheme { AccountContent(state, AccountActions({}, {}, {}, {}, {}), {}, {}) }
+        FintraceTheme {
+            AccountContent(state, AccountActions({}, {}, {}, {}, {}), AccountPageActions({}, {}, {}, {}, {}, {}))
+        }
     }
 
     private fun at(text: String) = OccurredAt.parse(text)
@@ -422,5 +456,8 @@ class ScreensTest {
     private companion object {
         val REF = AccountRef(AccountId("a"), "Card", "EUR", null)
         const val TIMEOUT = 5_000L
+
+        // The sheet's button, not the row under it that offers to book.
+        val BOOK = hasText("Book ", substring = true) and hasClickAction() and !hasText("Book it", substring = true)
     }
 }
