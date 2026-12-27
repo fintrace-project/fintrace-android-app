@@ -44,4 +44,28 @@
     <string name="categories_restore">Restore</string>
     <string name="categories_restore_note">Restoring brings back one category. What was inside it appears here afterwards.</string>
     <string name="categories_not_saved">That could not be saved. Try again.</string>
+    <string name="category_new">New category</string>
+    <string name="category_edit">Edit category</string>
+    <string name="category_inside">Inside</string>
+    <string name="category_top_level">Top level</string>
+    <string name="category_inside_note">Its subcategories move with it. Past entries stay in it.</string>
+    <string name="category_subcategories">Subcategories</string>
+    <string name="category_add_sub">Add a subcategory</string>
+    <string name="category_add">Add category</string>
+    <string name="category_save">Save</string>
+    <string name="category_closes_import">Adding a category closes import for this workspace for good.</string>
+    <string name="category_archive_title">Archive %1$s?</string>
+    <plurals name="category_archive_with">
+        <item quantity="one">%1$s is archived with it.</item>
+        <item quantity="other">%1$s are archived with it.</item>
+    </plurals>
+    <string name="category_last_two">%1$s and %2$s</string>
+    <string name="category_archive_text">Past entries stay where they are, in the statistics too. Nothing new can be put into it.</string>
+    <string name="category_archive_restore">Restoring it later brings back %1$s alone.</string>
+    <string name="category_archive_cancel">Cancel</string>
+    <string name="category_archive_confirm">Archive</string>
+    <string name="category_inside_unusable">%1$s cannot be used. Pick another.</string>
+    <string name="category_gone">This category is not here any more.</string>
+    <string name="category_archived">%1$s is archived, so it cannot be changed.</string>
+    <string name="category_read_only">This workspace is read only.</string>
 </resources>
