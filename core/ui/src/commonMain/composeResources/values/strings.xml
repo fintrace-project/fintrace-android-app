@@ -42,6 +42,11 @@
         <item quantity="one">%1$d pending</item>
         <item quantity="other">%1$d pending</item>
     </plurals>
+    <string name="status_syncing_bar">Syncing</string>
+    <plurals name="status_syncing">
+        <item quantity="one">Syncing · %1$d of %2$d workspace</item>
+        <item quantity="other">Syncing · %1$d of %2$d workspaces</item>
+    </plurals>
     <string name="first_pull_title">Getting your ledger</string>
     <string name="first_pull_text">This happens once. After it, everything here opens without a network.</string>
     <string name="first_importing_title">This workspace is being imported</string>
