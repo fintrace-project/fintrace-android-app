@@ -1,7 +1,7 @@
 package com.github.melancholic.fintrace.core.auth
 
 internal const val CLIENT_ID = "fintrace-mobile"
-internal const val REDIRECT_URI = "https://app-callback.fintrace.app/app/signed-in"
+internal const val REDIRECT_URI = "https://applink.fintrace.app/app/signed-in"
 internal const val SCOPE = "openid offline_access"
 
 internal class AuthorizationAsk(
