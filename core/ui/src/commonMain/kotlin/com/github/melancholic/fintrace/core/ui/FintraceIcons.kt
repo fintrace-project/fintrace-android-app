@@ -1,6 +1,8 @@
 package com.github.melancholic.fintrace.core.ui
 
 import com.github.melancholic.fintrace.core.ui.resources.Res
+import com.github.melancholic.fintrace.core.ui.resources.archive
+import com.github.melancholic.fintrace.core.ui.resources.archive_restore
 import com.github.melancholic.fintrace.core.ui.resources.arrow_left
 import com.github.melancholic.fintrace.core.ui.resources.arrow_right_left
 import com.github.melancholic.fintrace.core.ui.resources.arrow_up_down
@@ -9,6 +11,7 @@ import com.github.melancholic.fintrace.core.ui.resources.chart_pie
 import com.github.melancholic.fintrace.core.ui.resources.check
 import com.github.melancholic.fintrace.core.ui.resources.chevron_down
 import com.github.melancholic.fintrace.core.ui.resources.chevron_right
+import com.github.melancholic.fintrace.core.ui.resources.circle_off
 import com.github.melancholic.fintrace.core.ui.resources.circle_question_mark
 import com.github.melancholic.fintrace.core.ui.resources.clock
 import com.github.melancholic.fintrace.core.ui.resources.cloud_off
@@ -27,6 +30,8 @@ import com.github.melancholic.fintrace.core.ui.resources.x
 
 // The interface's own icons, lucide's under their names there.
 object FintraceIcons {
+    val archive = Res.drawable.archive
+    val archiveRestore = Res.drawable.archive_restore
     val arrowLeft = Res.drawable.arrow_left
     val arrowRightLeft = Res.drawable.arrow_right_left
     val arrowUpDown = Res.drawable.arrow_up_down
@@ -35,6 +40,7 @@ object FintraceIcons {
     val check = Res.drawable.check
     val chevronDown = Res.drawable.chevron_down
     val chevronRight = Res.drawable.chevron_right
+    val circleOff = Res.drawable.circle_off
     val circleQuestionMark = Res.drawable.circle_question_mark
     val clock = Res.drawable.clock
     val cloudOff = Res.drawable.cloud_off
