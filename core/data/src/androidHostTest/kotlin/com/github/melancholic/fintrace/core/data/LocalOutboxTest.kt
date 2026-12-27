@@ -381,6 +381,34 @@ class LocalOutboxTest {
         assertEquals(listOf("REFUSED", "WAITING"), rows().map { it.state })
     }
 
+    // The form checks that the write is still refused, and it may be settled before the correction lands.
+    @Test
+    fun `a correction that comes too late queues nothing`() {
+        submit(create("o2", 30), create("o3", 5))
+        refuse(1)
+        runBlocking { outbox.discard(WriteId(1)) }
+
+        runBlocking {
+            outbox.correct(WriteId(1), create("o2", 31))
+            outbox.correct(WriteId(2), create("o3", 6))
+        }
+
+        assertEquals(listOf<Write>(create("o3", 5)), queued())
+    }
+
+    @Test
+    fun `a time keeps its microseconds and offset through a correction`() {
+        val at = OccurredAt.parse("2027-02-01T20:59:59.999999+03:00")
+        val booking = Write.CreateOperation(OperationId("o2"), content(30).copy(at = at))
+        submit(booking)
+        refuse(1)
+
+        val held = refused().single().write as Write.CreateOperation
+        runBlocking { outbox.correct(WriteId(1), held.copy(content = held.content.copy(amount = Amount(31)))) }
+
+        assertEquals(at, (queued().single() as Write.CreateOperation).content.at)
+    }
+
     @Test
     fun `a new entry saved again as the other type replaces the first while it is not sent`() {
         val transfer = Write.CreateTransfer(TransferId("o2"), transfer(5))
