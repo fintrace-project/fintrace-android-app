@@ -21,6 +21,7 @@ kotlinxIo = "0.9.3"
 openapiGenerator = "7.14.0"
 sqldelight = "2.4.1"
 lifecycle = "2.11.0"
+navigationevent = "1.1.0"
 # The androidx release Compose 1.13.0 is built on: a newer one would give the debug build another Compose.
 composeTooling = "1.13.0"
 robolectric = "4.18.1"
@@ -56,6 +57,7 @@ ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "kto
 ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigation" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 sqldelight-android-driver = { module = "app.cash.sqldelight:android-driver", version.ref = "sqldelight" }
