@@ -19,6 +19,7 @@ class FakeActivity : MainActivity() {
 
     private fun load(world: FakeWorld) = loadKoinModules(
         module {
+            single { world } // for a test to add what no scenario holds
             single { world.ledger }
             single { world.outbox }
             single { world.sync }

@@ -9,9 +9,7 @@
     <string name="strip_archived">Archived, read only</string>
     <string name="page_new_workspace">New workspace</string>
     <string name="page_import">Import history</string>
-    <string name="page_entry_form">New operation</string>
     <string name="page_categories">Categories</string>
-    <string name="page_balance_form">Balance</string>
     <string name="page_refused">Refused</string>
     <string name="page_settings">Settings</string>
     <string name="page_not_built">This page is not built yet.</string>
