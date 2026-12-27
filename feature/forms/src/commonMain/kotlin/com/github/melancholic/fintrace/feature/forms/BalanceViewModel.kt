@@ -12,14 +12,19 @@ import com.github.melancholic.fintrace.core.domain.OccurredAt
 import com.github.melancholic.fintrace.core.domain.Outbox
 import com.github.melancholic.fintrace.core.domain.PhoneClock
 import com.github.melancholic.fintrace.core.domain.RecordedBalance
+import com.github.melancholic.fintrace.core.domain.RefusalReason
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.core.domain.Write
+import com.github.melancholic.fintrace.core.domain.WriteId
+import com.github.melancholic.fintrace.core.domain.contextOf
+import com.github.melancholic.fintrace.core.domain.formWorkspace
 import com.github.melancholic.fintrace.core.domain.newId
+import com.github.melancholic.fintrace.core.domain.refusalReason
+import com.github.melancholic.fintrace.core.domain.stillRefused
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -27,6 +32,8 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlin.coroutines.cancellation.CancellationException
 
+// A correction keeps its fields apart from a new balance's.
+private const val CORRECT = "correct."
 private const val ID = "balance.id"
 private const val AMOUNT = "balance.amount"
 private const val DATE = "balance.date"
@@ -35,6 +42,9 @@ sealed interface BalanceState {
     data object Loading : BalanceState
 
     data object Gone : BalanceState
+
+    // Sent or discarded since it was listed as refused.
+    data object Settled : BalanceState
 
     data object ReadOnly : BalanceState
 
@@ -52,6 +62,7 @@ sealed interface BalanceState {
         val problem: Problem?,
         val ready: Boolean,
         val failed: Boolean = false,
+        val reason: RefusalReason? = null, // of the refused write being corrected
     ) : BalanceState
 
     enum class Problem { BEFORE_NEWEST, LATER }
@@ -65,6 +76,7 @@ class BalanceViewModel(
     private val clock: PhoneClock,
     private val saved: SavedStateHandle,
     private val writes: CoroutineScope, // outlives the page
+    private val correcting: WriteId? = null,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<BalanceState>(BalanceState.Loading)
     val state: StateFlow<BalanceState> = mutableState
@@ -72,30 +84,53 @@ class BalanceViewModel(
     private val mutableDone = MutableStateFlow(false)
     val done: StateFlow<Boolean> = mutableDone
 
-    private val amount = saved.getStateFlow(AMOUNT, "")
-    private val date = saved.getStateFlow(DATE, NOW)
+    private val amountKey = if (correcting == null) AMOUNT else CORRECT + AMOUNT
+    private val dateKey = if (correcting == null) DATE else CORRECT + DATE
+    private val amount = saved.getStateFlow(amountKey, "")
+
+    // [NOW], a local date and time, or empty: as the refused write has it.
+    private val date = saved.getStateFlow(dateKey, NOW)
     private val failed = MutableStateFlow(false)
     private val checks = MutableStateFlow(0)
     private var writing = false
     private var workspaceId: WorkspaceId? = null
     private var newest: RecordedBalance? = null
+    private var original: Write.RecordBalance? = null
+    private var reason: RefusalReason? = null
 
     init {
         viewModelScope.launch { fill() }
     }
 
     private suspend fun fill() {
-        val workspace = ledger.openWorkspace().filterNotNull().first()
-        workspaceId = workspace.id
-        // Saved just before the app was killed.
-        val id = saved.get<String>(ID)
-        if (id != null && ledger.recordedBalances(accountId).first().any { it.id.value == id }) {
-            mutableDone.value = true
+        val refused = correcting?.let { outbox.refused(it) }
+        original = refused?.write as? Write.RecordBalance
+        if (correcting != null && original == null) {
+            mutableState.value = BalanceState.Settled
             return
         }
-        if (id == null) saved[ID] = newId()
-        combine(
-            ledger.openWorkspace().filterNotNull(),
+        val workspace = ledger.formWorkspace(refused).first()
+        workspaceId = workspace.id
+        if (refused != null) {
+            val write = checkNotNull(original)
+            reason = refusalReason(write, refused.refusal, ledger.contextOf(refused))
+            // Not typed over after the process was killed.
+            if (saved.get<String>(CORRECT + ID) != write.id.value) {
+                saved[CORRECT + ID] = write.id.value
+                saved[amountKey] = AmountText.of(write.value, signed = true).text
+                saved[dateKey] = ""
+            }
+        } else {
+            // Saved just before the app was killed.
+            val id = saved.get<String>(ID)
+            if (id != null && ledger.recordedBalances(accountId).first().any { it.id.value == id }) {
+                mutableDone.value = true
+                return
+            }
+            if (id == null) saved[ID] = newId()
+        }
+        val form = combine(
+            ledger.formWorkspace(refused),
             ledger.accounts(workspace.id),
             ledger.recordedBalances(accountId),
             combine(amount, date) { amount, date -> amount to date },
@@ -123,15 +158,29 @@ class BalanceViewModel(
                         problem = problem,
                         ready = problem == null && AmountText(amount, signed = true).amount != null,
                         failed = failed,
+                        reason = reason,
                     )
                 }
             }
-        }.collect { if (!writing) mutableState.value = it }
+        }
+        combine(form, outbox.stillRefused(correcting)) { state, listed -> if (listed) state else BalanceState.Settled }
+            .collect { if (!writing) mutableState.value = it }
     }
 
-    private fun picked(date: String) = if (date == NOW) null else LocalDateTime.parse(date)
+    private fun picked(date: String) = when (date) {
+        NOW -> null
+        "" -> original?.at?.let(::inPhone)
+        else -> LocalDateTime.parse(date)
+    }
 
-    private fun at(date: String): OccurredAt = picked(date)?.let(clock::at) ?: clock.now().let { now ->
+    // Left alone, a refused balance keeps its instant and offset.
+    private fun at(date: String): OccurredAt = if (date == "") {
+        checkNotNull(original).at
+    } else {
+        picked(date)?.let(clock::at) ?: current()
+    }
+
+    private fun current(): OccurredAt = clock.now().let { now ->
         // "Now" is to the second, as the newest one may be.
         if (now.epochMicros == newest?.at?.epochMicros) now.copy(epochMicros = now.epochMicros + 1) else now
     }
@@ -163,11 +212,11 @@ class BalanceViewModel(
         newest?.at?.takeIf { inPhone(it).date == local.date && clock.at(local).epochMicros <= it.epochMicros }
 
     fun amount(text: String) {
-        saved[AMOUNT] = text
+        saved[amountKey] = text
     }
 
     fun now() {
-        saved[DATE] = NOW
+        saved[dateKey] = NOW
     }
 
     fun clockTime() = clock.now().local.time
@@ -182,16 +231,23 @@ class BalanceViewModel(
         var local = LocalDateTime(day, picked(date.value)?.time ?: now.local.time)
         notAfterNewest(local)?.let { local = after(it) }
         if (clock.at(local).epochMicros > now.epochMicros) local = now.local
-        saved[DATE] = local.toString()
+        dated(local)
     }
 
     fun time(time: LocalTime) {
+        // The time shown, confirmed: its seconds and offset stay, unless it cannot be saved as it is.
+        val shown = picked(date.value)
+        if (shown != null && shown.hour == time.hour && shown.minute == time.minute && problemOf(date.value) == null) return
         var local = LocalDateTime(picked(date.value)?.date ?: clock.now().day, time)
         // The field has no seconds: the newest one's own minute means the moment after it.
         notAfterNewest(local)
             ?.takeIf { inPhone(it).let { last -> time.hour == last.hour && time.minute == last.minute } }
             ?.let { local = after(it) }
-        saved[DATE] = local.toString()
+        dated(local)
+    }
+
+    private fun dated(local: LocalDateTime) {
+        saved[dateKey] = if (local == original?.at?.let(::inPhone)) "" else local.toString()
     }
 
     fun save() {
@@ -206,10 +262,19 @@ class BalanceViewModel(
         }
         writing = true
         failed.value = false
-        val id = AnchorId(checkNotNull(saved.get<String>(ID)))
+        val id = original?.id ?: AnchorId(checkNotNull(saved.get<String>(ID)))
+        val write = Write.RecordBalance(id, accountId, value, at)
         writes.launch {
             try {
-                outbox.submit(checkNotNull(workspaceId), Write.RecordBalance(id, accountId, value, at))
+                if (correcting == null) {
+                    outbox.submit(checkNotNull(workspaceId), write)
+                } else if (outbox.refused(correcting) != null) {
+                    outbox.correct(correcting, write)
+                } else {
+                    writing = false
+                    mutableState.value = BalanceState.Settled
+                    return@launch
+                }
                 mutableDone.value = true
             } catch (e: CancellationException) {
                 throw e

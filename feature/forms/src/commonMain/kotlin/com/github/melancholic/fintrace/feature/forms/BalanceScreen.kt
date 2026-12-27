@@ -33,9 +33,13 @@ import com.github.melancholic.fintrace.core.ui.FormNote
 import com.github.melancholic.fintrace.core.ui.FormScaffold
 import com.github.melancholic.fintrace.core.ui.FormTitle
 import com.github.melancholic.fintrace.core.ui.Pill
+import com.github.melancholic.fintrace.core.ui.RefusalNote
 import com.github.melancholic.fintrace.core.ui.formatDate
 import com.github.melancholic.fintrace.core.ui.formatTime
+import com.github.melancholic.fintrace.core.ui.notRefusedText
+import com.github.melancholic.fintrace.core.ui.sendAgainText
 import com.github.melancholic.fintrace.core.ui.shortDay
+import com.github.melancholic.fintrace.core.ui.timeOnSendAgainText
 import com.github.melancholic.fintrace.feature.forms.resources.Res
 import com.github.melancholic.fintrace.feature.forms.resources.balance_account_archived
 import com.github.melancholic.fintrace.feature.forms.resources.balance_account_gone
@@ -71,8 +75,12 @@ class BalanceActions(
 )
 
 @Composable
-fun BalanceScreen(accountId: AccountId, onClose: () -> Unit) {
-    val model = koinViewModel<BalanceViewModel> { parametersOf(accountId.value) }
+fun BalanceScreen(
+    accountId: AccountId,
+    onClose: () -> Unit,
+    refused: Long? = null
+) {
+    val model = koinViewModel<BalanceViewModel> { parametersOf(accountId.value, refused?.toString().orEmpty()) }
     val state by model.state.collectAsStateWithLifecycle()
     val done by model.done.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
@@ -102,7 +110,8 @@ fun BalanceContent(state: BalanceState, actions: BalanceActions) {
         footer = form?.let {
             {
                 if (it.failed) Failure()
-                ActionButton(stringResource(Res.string.balance_record), actions.save, Modifier.fillMaxWidth(), enabled = it.ready)
+                val label = if (it.reason != null) sendAgainText() else stringResource(Res.string.balance_record)
+                ActionButton(label, actions.save, Modifier.fillMaxWidth(), enabled = it.ready)
             }
         },
     ) {
@@ -110,6 +119,8 @@ fun BalanceContent(state: BalanceState, actions: BalanceActions) {
             BalanceState.Loading -> FormMessage(stringResource(Res.string.entry_loading))
 
             BalanceState.Gone -> FormMessage(stringResource(Res.string.balance_account_gone))
+
+            BalanceState.Settled -> FormMessage(notRefusedText())
 
             BalanceState.ReadOnly -> FormMessage(stringResource(Res.string.entry_read_only_workspace))
 
@@ -134,6 +145,7 @@ private fun Fields(
     onDate: () -> Unit
 ) {
     val account = state.account
+    state.reason?.let { RefusalNote(it) }
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
         FigureRow(
             icon = { EntityIcon(account.id.value, account.name, account.icon) },
@@ -147,7 +159,7 @@ private fun Fields(
         actions.amount,
         currency = account.currency,
         label = stringResource(Res.string.balance_amount),
-        autoFocus = state.amount.isEmpty(),
+        autoFocus = state.reason == null && state.amount.isEmpty(),
         signed = true,
     )
     val day = state.day
@@ -194,7 +206,11 @@ private fun Days(
         today = state.today,
         time = state.time ?: actions.clockTime(),
         timeText = state.time?.let { formatTime(LocalDateTime(state.today, it)) }
-            ?: stringResource(Res.string.balance_time_on_record),
+            ?: if (state.reason != null) {
+                timeOnSendAgainText()
+            } else {
+                stringResource(Res.string.balance_time_on_record)
+            },
         hint = hint,
         onNow = {
             actions.now()
