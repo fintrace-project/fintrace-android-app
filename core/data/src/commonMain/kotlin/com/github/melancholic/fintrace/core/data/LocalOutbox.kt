@@ -114,16 +114,61 @@ internal class LocalOutbox(
         return queued.any { it.thing != stored.type.thing } || (side != null && (side == "NONE") != (write is Write.CreateOperation))
     }
 
-    // An entry moves behind an account or a category made after it, which it may need. Nothing depends on an entry;
-    // anything else keeps its place, before what does.
     private fun LocalDatabase.sendAgain(row: Queued_write, write: Write) {
-        if (write.isOfEntry && comesBeforeAccountOrCategory(row)) {
-            queuedWriteQueries.deleteBySeq(row.seq)
-            append(row.workspace_id, write, row.made_at)
-        } else {
-            setContent(row, write)
-            queuedWriteQueries.sendAgain(row.seq)
+        val named = namesOf(row.write(), row.entity_id) + namesOf(write, row.entity_id)
+        setContent(row, write)
+        queuedWriteQueries.sendAgain(row.seq)
+        if (write.isOfEntry || write is Write.RecordBalance) putInOrder(row.seq, write, named)
+    }
+
+    // An entry or a recorded balance goes behind the create or restore of what it names, and stays before a later
+    // archive of it; an account's balances go by their time, which is the order Core takes them in. The queue is
+    // only added to, so what has to move is appended again. What is being sent stays where it is.
+    private fun LocalDatabase.putInOrder(
+        seq: Long,
+        write: Write,
+        named: Set<String>
+    ) {
+        val row = queuedWriteQueries.bySeq(seq).executeAsOne()
+        val queue = queuedWriteQueries.applicable(row.workspace_id).executeAsList().filter { it.state != LANDED }
+        val balance = write as? Write.RecordBalance
+        fun balanceAt(other: Queued_write) = balance?.let {
+            (other.write() as? Write.RecordBalance)?.takeIf { one -> one.accountId == it.accountId }?.at?.epochMicros
         }
+        val group = if (balance == null) {
+            listOf(row)
+        } else {
+            queue.filter { it.state == WAITING && balanceAt(it) != null }.sortedWith(compareBy({ balanceAt(it) }, { it.seq }))
+        }
+        val moving = group.mapTo(mutableSetOf()) { it.seq }
+        val rest = queue.filterNot { it.seq in moving }
+
+        // Deleting makes an older balance the newest, which Core asks of the next one.
+        fun deletes(other: Queued_write) = balance != null && (other.write() as? Write.DeleteBalance)?.accountId == balance.accountId
+
+        fun follows(other: Queued_write) =
+            deletes(other) || (other.entity_id in named && (other.isCreate || other.type.endsWith(RESTORE))) ||
+                (balance != null && balanceAt(other)?.let { it <= balance.at.epochMicros } == true)
+
+        fun precedes(other: Queued_write) = (other.entity_id in named && other.type.endsWith(ARCHIVE)) ||
+            (balance != null && balanceAt(other)?.let { it > balance.at.epochMicros } == true)
+
+        val least = rest.indexOfLast(::follows) + 1
+        val here = rest.count { it.seq < group.maxOf(Queued_write::seq) }
+        val most = (least..<rest.size).firstOrNull { precedes(rest[it]) } ?: rest.size
+        val order = rest.toMutableList().apply { addAll(maxOf(here, least).coerceAtMost(most), group) }
+        // Those already in place keep their number; the rest are appended behind them.
+        var kept = 1
+        while (kept < order.size && order[kept].seq > order[kept - 1].seq) kept++
+        val behind = order.drop(kept)
+        if (behind.any { it.state != WAITING }) return
+        behind.forEach { moveToEnd(it) }
+    }
+
+    private fun LocalDatabase.moveToEnd(row: Queued_write) {
+        val write = row.write()
+        queuedWriteQueries.deleteBySeq(row.seq)
+        append(row.workspace_id, write, row.made_at)
     }
 
     private fun LocalDatabase.change(
@@ -180,7 +225,10 @@ internal class LocalOutbox(
 
 private const val WAITING = "WAITING"
 private const val REFUSED = "REFUSED"
+private const val LANDED = "LANDED"
 private const val REVISE = ".revise"
+private const val RESTORE = ".restore"
+private const val ARCHIVE = ".archive"
 
 internal val Queued_write.isCreate get() = type.endsWith(".create") || type == "balance.record"
 private val Queued_write.isUnsent get() = state == WAITING || state == REFUSED
@@ -223,18 +271,20 @@ private class RefusedRow(
     val write: Write,
 ) {
     // The accounts and the categories it cannot do without.
-    val names: Set<String> = when (write) {
-        is Write.CreateOperation -> write.content.names
-        is Write.ReviseOperation -> write.content.names
-        is Write.CreateTransfer -> write.content.names
-        is Write.ReviseTransfer -> write.content.names
-        is Write.CreateCategory -> setOf(write.content.parentId.value)
-        is Write.ReviseCategory -> setOf(row.entity_id, write.content.parentId.value)
-        is Write.RecordBalance -> setOf(write.accountId.value)
-        is Write.DeleteBalance -> setOf(write.accountId.value)
-        is Write.CreateAccount -> emptySet()
-        else -> setOf(row.entity_id)
-    }
+    val names: Set<String> = namesOf(write, row.entity_id)
+}
+
+private fun namesOf(write: Write, entityId: String): Set<String> = when (write) {
+    is Write.CreateOperation -> write.content.names
+    is Write.ReviseOperation -> write.content.names
+    is Write.CreateTransfer -> write.content.names
+    is Write.ReviseTransfer -> write.content.names
+    is Write.CreateCategory -> setOf(write.content.parentId.value)
+    is Write.ReviseCategory -> setOf(entityId, write.content.parentId.value)
+    is Write.RecordBalance -> setOf(write.accountId.value)
+    is Write.DeleteBalance -> setOf(write.accountId.value)
+    is Write.CreateAccount -> emptySet()
+    else -> setOf(entityId)
 }
 
 private val OperationContent.names get() = setOf(accountId.value, categoryId.value)
