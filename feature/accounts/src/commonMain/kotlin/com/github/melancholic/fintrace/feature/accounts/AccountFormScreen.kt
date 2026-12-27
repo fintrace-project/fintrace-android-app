@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.melancholic.fintrace.core.domain.RefusalReason
 import com.github.melancholic.fintrace.core.ui.AmountField
 import com.github.melancholic.fintrace.core.ui.ChoiceRow
 import com.github.melancholic.fintrace.core.ui.DateSheet
@@ -40,10 +41,14 @@ import com.github.melancholic.fintrace.core.ui.ManageFooter
 import com.github.melancholic.fintrace.core.ui.NameCard
 import com.github.melancholic.fintrace.core.ui.OptionRow
 import com.github.melancholic.fintrace.core.ui.Pill
+import com.github.melancholic.fintrace.core.ui.RefusalNote
 import com.github.melancholic.fintrace.core.ui.SearchField
 import com.github.melancholic.fintrace.core.ui.currencySymbol
 import com.github.melancholic.fintrace.core.ui.formatTime
+import com.github.melancholic.fintrace.core.ui.notRefusedText
+import com.github.melancholic.fintrace.core.ui.sendAgainText
 import com.github.melancholic.fintrace.core.ui.shortDay
+import com.github.melancholic.fintrace.core.ui.timeOnSendAgainText
 import com.github.melancholic.fintrace.feature.accounts.resources.Res
 import com.github.melancholic.fintrace.feature.accounts.resources.account_add
 import com.github.melancholic.fintrace.feature.accounts.resources.account_archived_closed
@@ -51,6 +56,8 @@ import com.github.melancholic.fintrace.feature.accounts.resources.account_closes
 import com.github.melancholic.fintrace.feature.accounts.resources.account_currency
 import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_all
 import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_fixed
+import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_held
+import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_moves
 import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_none
 import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_search
 import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_used
@@ -93,8 +100,12 @@ class AccountFormActions(
 )
 
 @Composable
-fun AccountFormScreen(accountId: String?, onClose: () -> Unit) {
-    val model = koinViewModel<AccountFormViewModel> { parametersOf(accountId) }
+fun AccountFormScreen(
+    accountId: String?,
+    onClose: () -> Unit,
+    refused: Long? = null
+) {
+    val model = koinViewModel<AccountFormViewModel> { parametersOf(accountId.orEmpty(), refused?.toString().orEmpty()) }
     val state by model.state.collectAsStateWithLifecycle()
     val done by model.done.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
@@ -136,6 +147,7 @@ fun AccountFormContent(state: AccountFormState, actions: AccountFormActions) {
         when (state) {
             AccountFormState.Loading -> FormMessage(stringResource(Res.string.accounts_loading))
             AccountFormState.Gone -> FormMessage(stringResource(Res.string.account_gone))
+            AccountFormState.Settled -> FormMessage(notRefusedText())
             AccountFormState.Closed.Workspace -> FormMessage(stringResource(Res.string.account_read_only))
             is AccountFormState.Closed.Archived -> FormMessage(stringResource(Res.string.account_archived_closed, state.name))
             is AccountFormState.Form -> Unit
@@ -177,14 +189,19 @@ private fun AccountForm(state: AccountFormState.Form, actions: AccountFormAction
                 Box(Modifier.padding(bottom = 8.dp)) { FormNote(stringResource(Res.string.account_closes_import)) }
             }
             ManageFooter(
-                stringResource(if (state.editing) Res.string.account_save else Res.string.account_add),
+                when {
+                    state.reason != null -> sendAgainText()
+                    state.editing -> stringResource(Res.string.account_save)
+                    else -> stringResource(Res.string.account_add)
+                },
                 onMain = actions.save,
                 failed = state.failed,
-                onArchive = actions.archive.takeIf { state.editing },
+                onArchive = actions.archive.takeIf { state.editing && state.reason == null },
                 enabled = state.ready,
             )
         },
     ) {
+        state.reason?.let { RefusalNote(it) }
         NameCard(
             state.id,
             state.name,
@@ -192,7 +209,9 @@ private fun AccountForm(state: AccountFormState.Form, actions: AccountFormAction
             onName = actions.name,
             onIcon = { open(Over.ICON) },
             problem = state.problem,
-            autoFocus = !state.editing && state.name.isEmpty(),
+            // A refused name is there to be typed over.
+            autoFocus = (!state.editing && state.reason == null && state.name.isEmpty()) ||
+                state.reason == RefusalReason.WrongField(RefusalReason.Field.NAME),
         )
         OptionRow(
             stringResource(Res.string.account_currency),
@@ -201,12 +220,19 @@ private fun AccountForm(state: AccountFormState.Form, actions: AccountFormAction
                 state.currency,
                 all.find { it.code == state.currency }?.name ?: state.currency,
             ),
-            onClick = if (state.editing) {
+            onClick = if (state.editing || state.currencyNote == CurrencyNote.HELD) {
                 null
             } else {
                 { open(Over.CURRENCY) }
             },
         )
+        state.currencyNote?.let {
+            val note = when (it) {
+                CurrencyNote.HELD -> Res.string.account_currency_held
+                CurrencyNote.KEEPS_NUMBERS -> Res.string.account_currency_moves
+            }
+            FormNote(stringResource(note))
+        }
         if (state.editing) {
             FormNote(stringResource(Res.string.account_currency_fixed))
         } else {
@@ -229,7 +255,11 @@ private fun AccountForm(state: AccountFormState.Form, actions: AccountFormAction
             today = state.today,
             time = state.time ?: actions.clockTime(),
             timeText = state.time?.let { formatTime(LocalDateTime(state.today, it)) }
-                ?: stringResource(Res.string.account_time_on_add),
+                ?: if (state.reason != null) {
+                    timeOnSendAgainText()
+                } else {
+                    stringResource(Res.string.account_time_on_add)
+                },
             hint = stringResource(Res.string.account_date_hint),
             onNow = {
                 actions.now()
