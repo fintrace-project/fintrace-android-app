@@ -3,6 +3,7 @@ package com.github.melancholic.fintrace.core.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.github.melancholic.fintrace.core.ui.resources.Res
 import com.github.melancholic.fintrace.core.ui.resources.dialog_cancel
@@ -60,6 +62,19 @@ fun FormScaffold(
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp)) { it() }
             }
         }
+    }
+}
+
+// Buttons sharing a line by weight, one under another where large text would break their words.
+@Composable
+fun SharedButtons(modifier: Modifier = Modifier, buttons: @Composable (share: (Float) -> Modifier) -> Unit) {
+    val stacked = LocalDensity.current.fontScale > 1.3f
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        buttons { weight -> (if (stacked) Modifier.fillMaxWidth() else Modifier.weight(weight)).heightIn(min = 48.dp) }
     }
 }
 
