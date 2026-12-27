@@ -69,4 +69,53 @@
     <string name="category_archived">%1$s is archived, so it cannot be changed.</string>
     <string name="category_read_only">This workspace is read only.</string>
     <string name="category_inside_none">Choose a category</string>
+    <string name="refused_title">Refused</string>
+    <string name="refused_loading">Loading</string>
+    <string name="refused_lead">Made on this phone and not accepted. None of it is in a balance.</string>
+    <string name="refused_empty_title">Nothing was refused</string>
+    <string name="refused_empty_text">A change that cannot be saved is listed here, with the reason.</string>
+    <string name="refused_new_entry">New entry</string>
+    <string name="refused_new_transfer">New transfer</string>
+    <string name="refused_new_account">New account: %1$s</string>
+    <string name="refused_new_category">New category: %1$s</string>
+    <string name="refused_balance">Balance of %1$s</string>
+    <string name="refused_balance_unknown">A recorded balance</string>
+    <string name="refused_change">Change to %1$s</string>
+    <string name="refused_change_entry">Change to an entry</string>
+    <string name="refused_change_transfer">Change to a transfer</string>
+    <string name="refused_change_account">Change to an account</string>
+    <string name="refused_change_category">Change to a category</string>
+    <string name="refused_delete">Deletion of %1$s</string>
+    <string name="refused_delete_entry">Deletion of an entry</string>
+    <string name="refused_delete_transfer">Deletion of a transfer</string>
+    <string name="refused_delete_balance">Deletion of a balance of %1$s</string>
+    <string name="refused_delete_balance_unknown">Deletion of a recorded balance</string>
+    <string name="refused_archive">Archiving %1$s</string>
+    <string name="refused_archive_account">Archiving an account</string>
+    <string name="refused_archive_category">Archiving a category</string>
+    <string name="refused_restore">Restoring %1$s</string>
+    <string name="refused_restore_account">Restoring an account</string>
+    <string name="refused_restore_category">Restoring a category</string>
+    <string name="refused_waits">Waits for %1$s</string>
+    <string name="refused_gone">%1$s was deleted elsewhere, so this can only be discarded.</string>
+    <string name="refused_read_only">%1$s cannot be changed now, so this cannot be edited.</string>
+    <string name="refused_edit">Edit</string>
+    <string name="refused_discard">Discard</string>
+    <string name="refused_button">%1$s: %2$s</string>
+    <string name="refused_discard_title">Discard this change?</string>
+    <string name="refused_discard_named">Discard %1$s?</string>
+    <string name="refused_discard_one">It was never saved anywhere but on this phone, so this cannot be undone.</string>
+    <string name="refused_discard_all">They were never saved anywhere but on this phone, so this cannot be undone.</string>
+    <plurals name="refused_discard_expenses">
+        <item quantity="one">The expense waiting for it, %2$s, is discarded too.</item>
+        <item quantity="other">The %1$d expenses waiting for it, %2$s, are discarded too.</item>
+    </plurals>
+    <plurals name="refused_discard_changes">
+        <item quantity="one">The change waiting for it, %2$s, is discarded too.</item>
+        <item quantity="other">The %1$d changes waiting for it, %2$s, are discarded too.</item>
+    </plurals>
+    <plurals name="refused_discard_count">
+        <item quantity="one">%1$d change waiting for it is discarded too.</item>
+        <item quantity="other">%1$d changes waiting for it are discarded too.</item>
+    </plurals>
 </resources>
