@@ -15,36 +15,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.github.melancholic.fintrace.core.ui.resources.Res
-import com.github.melancholic.fintrace.core.ui.resources.banknote
-import com.github.melancholic.fintrace.core.ui.resources.briefcase
-import com.github.melancholic.fintrace.core.ui.resources.bus
-import com.github.melancholic.fintrace.core.ui.resources.circle_arrow_down
-import com.github.melancholic.fintrace.core.ui.resources.circle_arrow_up
-import com.github.melancholic.fintrace.core.ui.resources.credit_card
-import com.github.melancholic.fintrace.core.ui.resources.landmark
-import com.github.melancholic.fintrace.core.ui.resources.piggy_bank
-import com.github.melancholic.fintrace.core.ui.resources.shapes
-import com.github.melancholic.fintrace.core.ui.resources.shopping_cart
-import com.github.melancholic.fintrace.core.ui.resources.utensils
-import com.github.melancholic.fintrace.core.ui.resources.wallet
 import org.jetbrains.compose.resources.painterResource
-
-// Core's icon names (design record §4.7) and the picture for each; a name without one shows the initials.
-private val PICTURES = mapOf(
-    "icon.general.income" to Res.drawable.circle_arrow_down,
-    "icon.general.expense" to Res.drawable.circle_arrow_up,
-    "icon.general.others" to Res.drawable.shapes,
-    "icon.finance.card" to Res.drawable.credit_card,
-    "icon.finance.account" to Res.drawable.landmark,
-    "icon.finance.cash" to Res.drawable.banknote,
-    "icon.finance.wallet" to Res.drawable.wallet,
-    "icon.finance.savings" to Res.drawable.piggy_bank,
-    "icon.work.salary" to Res.drawable.briefcase,
-    "icon.food.groceries" to Res.drawable.shopping_cart,
-    "icon.food.restaurant" to Res.drawable.utensils,
-    "icon.transport.public-transport" to Res.drawable.bus,
-)
 
 // The name beside it says the same, so a screen reader skips it.
 @Composable
@@ -61,7 +32,7 @@ fun EntityIcon(
         modifier.size(size).background(tone.tint, MaterialTheme.shapes.small).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
-        val picture = PICTURES[icon]
+        val picture = catalogIcon(icon)?.picture
         if (picture != null) {
             Icon(painterResource(picture), contentDescription = null, Modifier.fillMaxSize(0.55f), tint = tone.strong)
         } else {
