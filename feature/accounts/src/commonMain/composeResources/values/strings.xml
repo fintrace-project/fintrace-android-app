@@ -10,4 +10,24 @@
     <string name="account_record_balance">Record balance</string>
     <string name="account_no_entries">Nothing on this account yet</string>
     <string name="account_gone">This account is not here any more</string>
+    <string name="account_archived">Archived</string>
+    <string name="account_archived_text">It takes nothing new, and still counts in the total.</string>
+    <string name="account_restore">Restore</string>
+    <string name="account_not_saved">That could not be saved. Try again.</string>
+    <string name="balance_recorded_at">Balance recorded · %1$s, %2$s</string>
+    <string name="balance_said">The entries said %1$s. %2$s is not accounted for.</string>
+    <string name="balance_said_same">The entries said the same.</string>
+    <string name="balance_opening">The balance the account was opened with.</string>
+    <string name="balance_after_sync">The difference appears after the sync.</string>
+    <string name="balance_stale">The difference is updated after the sync, and can be booked then.</string>
+    <string name="balance_refused">The entry for this difference is among the refused changes.</string>
+    <string name="balance_only_newest">Only the newest recorded balance can be deleted.</string>
+    <string name="balance_delete">Delete</string>
+    <string name="balance_book">Book %1$s</string>
+    <string name="balance_delete_title">Delete this balance?</string>
+    <string name="balance_delete_text">The %1$s of %2$s goes. The balance is then counted from the one before it, of %3$s.</string>
+    <string name="balance_delete_text_gap">The %1$s of %2$s goes. The balance is then counted from the one before it, of %3$s, so it changes by the %4$s that was not accounted for.</string>
+    <string name="balance_delete_text_first">The %1$s of %2$s goes. The balance is then counted from the entries alone.</string>
+    <string name="balance_keep">Cancel</string>
+    <string name="balance_delete_again">To correct a mistyped figure, delete it and record it again.</string>
 </resources>

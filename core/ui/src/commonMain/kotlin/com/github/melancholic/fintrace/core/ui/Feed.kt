@@ -126,12 +126,13 @@ fun FeedRow(
     dated: Boolean = false,
     onOpen: (() -> Unit)? = null,
     onBook: (() -> Unit)? = null,
+    bookable: Boolean = onBook != null,
 ) {
     val day = if (dated) shortDay(item.at.day, today) else null
     when (item) {
         is Operation -> OperationRow(item, day, own, modifier, onOpen)
         is Transfer -> TransferRow(item, day, own, modifier, onOpen)
-        is RecordedBalance -> BalanceRow(item, modifier, onOpen, onBook)
+        is RecordedBalance -> BalanceRow(item, modifier, onOpen, onBook, bookable)
     }
 }
 
@@ -259,6 +260,7 @@ private fun BalanceRow(
     modifier: Modifier,
     onOpen: (() -> Unit)?,
     onBook: (() -> Unit)?,
+    bookable: Boolean,
 ) {
     val difference = balance.difference?.takeIf { it != Amount(0) }
     val colors = FintraceTheme.colors
@@ -287,7 +289,7 @@ private fun BalanceRow(
                 bordered = false,
                 icon = { PlainIcon(FintraceIcons.circleQuestionMark) },
                 title = { Title(stringResource(Res.string.feed_gap)) },
-                details = listOfNotNull(onBook?.let { stringResource(Res.string.feed_book) }),
+                details = if (bookable) listOf(stringResource(Res.string.feed_book)) else emptyList(),
                 pending = false,
                 figure = {
                     Figure(difference, balance.account.currency, if (difference > Amount(0)) MoneySign.PLUS else MoneySign.MINUS)
