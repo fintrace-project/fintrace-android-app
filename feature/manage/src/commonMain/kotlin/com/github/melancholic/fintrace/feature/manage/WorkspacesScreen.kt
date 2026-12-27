@@ -1,0 +1,224 @@
+package com.github.melancholic.fintrace.feature.manage
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.melancholic.fintrace.core.domain.SyncState
+import com.github.melancholic.fintrace.core.domain.Workspace
+import com.github.melancholic.fintrace.core.ui.ActionButton
+import com.github.melancholic.fintrace.core.ui.EmptyState
+import com.github.melancholic.fintrace.core.ui.FintraceIcons
+import com.github.melancholic.fintrace.core.ui.LoadingState
+import com.github.melancholic.fintrace.core.ui.PageScaffold
+import com.github.melancholic.fintrace.core.ui.StatusStrip
+import com.github.melancholic.fintrace.core.ui.StatusTarget
+import com.github.melancholic.fintrace.feature.manage.resources.Res
+import com.github.melancholic.fintrace.feature.manage.resources.list_failed_text
+import com.github.melancholic.fintrace.feature.manage.resources.list_failed_title
+import com.github.melancholic.fintrace.feature.manage.resources.list_offline_text
+import com.github.melancholic.fintrace.feature.manage.resources.list_offline_title
+import com.github.melancholic.fintrace.feature.manage.resources.list_retry
+import com.github.melancholic.fintrace.feature.manage.resources.list_sign_in
+import com.github.melancholic.fintrace.feature.manage.resources.list_sign_in_text
+import com.github.melancholic.fintrace.feature.manage.resources.list_sign_in_title
+import com.github.melancholic.fintrace.feature.manage.resources.listing_text
+import com.github.melancholic.fintrace.feature.manage.resources.listing_title
+import com.github.melancholic.fintrace.feature.manage.resources.none_check
+import com.github.melancholic.fintrace.feature.manage.resources.none_text
+import com.github.melancholic.fintrace.feature.manage.resources.none_title
+import com.github.melancholic.fintrace.feature.manage.resources.workspaces_archived
+import com.github.melancholic.fintrace.feature.manage.resources.workspaces_menu
+import com.github.melancholic.fintrace.feature.manage.resources.workspaces_refused
+import com.github.melancholic.fintrace.feature.manage.resources.workspaces_settings
+import com.github.melancholic.fintrace.feature.manage.resources.workspaces_title
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+
+// What the list page leads to; a tap on a workspace opens it, which the app follows by itself.
+class WorkspacesActions(
+    val settings: () -> Unit,
+    val refused: () -> Unit,
+    val status: (StatusTarget) -> Unit,
+)
+
+@Composable
+fun WorkspacesScreen(actions: WorkspacesActions) {
+    val model = koinViewModel<WorkspacesViewModel>()
+    val state by model.state.collectAsStateWithLifecycle()
+    val sync by model.syncState.collectAsStateWithLifecycle()
+    val progress by koinInject<SyncProgress>().shown.collectAsStateWithLifecycle()
+    WorkspacesContent(state, sync, progress, actions, onOpen = model::open, onRetry = model::retry)
+}
+
+@Composable
+fun WorkspacesContent(
+    state: WorkspacesState,
+    sync: SyncState,
+    progress: SyncState.Progress?,
+    actions: WorkspacesActions,
+    onOpen: (Workspace) -> Unit,
+    onRetry: () -> Unit,
+) {
+    PageScaffold(stringResource(Res.string.workspaces_title), actions = { Menu(sync.refused, actions) }) { insets ->
+        Column(Modifier.fillMaxSize().padding(insets)) {
+            StatusStrip(sync, actions.status, progress = progress)
+            when (state) {
+                WorkspacesState.Loading -> Unit
+
+                is WorkspacesState.Unlisted ->
+                    Unlisted(state.stage, onRetry, onSignIn = { actions.status(StatusTarget.SIGN_IN) })
+
+                WorkspacesState.None -> EmptyState(
+                    FintraceIcons.wallet,
+                    stringResource(Res.string.none_title),
+                    text = stringResource(Res.string.none_text),
+                ) {
+                    ActionButton(
+                        stringResource(Res.string.none_check),
+                        onRetry,
+                        Modifier.fillMaxWidth(),
+                        enabled = sync.activity == SyncState.Activity.IDLE,
+                    )
+                }
+
+                is WorkspacesState.Listed -> Cards(state, onOpen)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Unlisted(
+    stage: ListStage,
+    onRetry: () -> Unit,
+    onSignIn: () -> Unit
+) {
+    @Composable
+    fun stopped(
+        title: StringResource,
+        text: StringResource,
+        action: StringResource = Res.string.list_retry,
+        onAction: () -> Unit = onRetry,
+    ) = EmptyState(
+        FintraceIcons.cloudOff,
+        stringResource(title),
+        text = stringResource(text),
+    ) {
+        ActionButton(stringResource(action), onAction, Modifier.fillMaxWidth())
+    }
+
+    when (stage) {
+        ListStage.FETCHING -> LoadingState(stringResource(Res.string.listing_title), text = stringResource(Res.string.listing_text))
+
+        ListStage.OFFLINE -> stopped(Res.string.list_offline_title, Res.string.list_offline_text)
+
+        ListStage.SIGN_IN_NEEDED ->
+            stopped(Res.string.list_sign_in_title, Res.string.list_sign_in_text, Res.string.list_sign_in, onSignIn)
+
+        ListStage.FAILED -> stopped(Res.string.list_failed_title, Res.string.list_failed_text)
+    }
+}
+
+@Composable
+private fun Cards(state: WorkspacesState.Listed, onOpen: (Workspace) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+        if (state.live.isNotEmpty()) item { Card(state.live, onOpen) }
+        if (state.archived.isNotEmpty()) {
+            item { ArchivedHead(Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp)) }
+            item { Card(state.archived, onOpen) }
+        }
+    }
+}
+
+@Composable
+internal fun ArchivedHead(modifier: Modifier) {
+    Text(
+        stringResource(Res.string.workspaces_archived),
+        modifier.semantics { heading() },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+@Composable
+private fun Card(rows: List<WorkspaceRow>, onOpen: (Workspace) -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+        Column {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) HorizontalDivider()
+                WorkspaceRowItem(row, inSheet = false) { onOpen(row.workspace) }
+            }
+        }
+    }
+}
+
+// The bars' menu is out of reach while no workspace is open, and signing out is behind this one.
+@Composable
+private fun Menu(refused: Int, actions: WorkspacesActions) {
+    var open by rememberSaveable { mutableStateOf(false) }
+
+    @Composable
+    fun Item(
+        text: StringResource,
+        onClick: () -> Unit,
+        count: Int = 0,
+    ) = DropdownMenuItem(
+        text = { Text(stringResource(text)) },
+        onClick = {
+            open = false
+            onClick()
+        },
+        trailingIcon = if (count > 0) ({ Badge { Text(count.toString()) } }) else null,
+    )
+
+    Box {
+        Row(
+            Modifier.clip(CircleShape)
+                .clickable(role = Role.Button) { open = true }
+                .defaultMinSize(48.dp, 48.dp)
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (refused > 0) Badge { Text(refused.toString()) }
+            Icon(painterResource(FintraceIcons.ellipsisVertical), stringResource(Res.string.workspaces_menu))
+        }
+        DropdownMenu(open, onDismissRequest = { open = false }, shape = MaterialTheme.shapes.large) {
+            if (refused > 0) Item(Res.string.workspaces_refused, actions.refused, refused)
+            Item(Res.string.workspaces_settings, actions.settings)
+        }
+    }
+}

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspaces_title">Workspaces</string>
+    <string name="workspaces_archived">Archived</string>
+    <string name="workspaces_menu">Menu</string>
+    <string name="workspaces_refused">Refused</string>
+    <string name="workspaces_settings">Settings</string>
+    <string name="workspace_active">Active</string>
+    <string name="workspace_new">New</string>
+    <string name="workspace_importing">Importing</string>
+    <string name="workspace_is_archived">Archived</string>
+    <string name="workspace_deleted">Deleted</string>
+    <string name="workspace_syncing">syncing</string>
+    <string name="workspace_not_on_phone">not on this phone yet</string>
+    <string name="listing_title">Getting your workspaces</string>
+    <string name="listing_text">This needs the network once.</string>
+    <string name="list_offline_title">Connect once to begin</string>
+    <string name="list_offline_text">Your workspaces are not on this phone yet. They are fetched as soon as there is a network.</string>
+    <string name="list_sign_in">Sign in</string>
+    <string name="list_sign_in_title">Sign in to continue</string>
+    <string name="list_sign_in_text">Your workspaces are not on this phone yet. They are fetched after you sign in again.</string>
+    <string name="list_failed_title">Your workspaces could not be fetched</string>
+    <string name="list_failed_text">They are not on this phone yet.</string>
+    <string name="list_retry">Try again</string>
+    <string name="none_title">No workspaces yet</string>
+    <string name="none_text">Create one in fintrace’s web app, empty or from your history. It appears here at the next sync.</string>
+    <string name="none_check">Check again</string>
+</resources>
