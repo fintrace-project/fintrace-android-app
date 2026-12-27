@@ -6,5 +6,9 @@
         <activity
             android:name=".FakeActivity"
             android:exported="true" />
+        <activity
+            android:name=".OfflineTestActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" />
     </application>
 </manifest>
