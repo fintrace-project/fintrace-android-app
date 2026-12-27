@@ -42,6 +42,22 @@ JOIN workspace w ON w.id = a.workspace_id
 WHERE a.workspace_id = :workspace
 ORDER BY a.name, a.id;
 
+-- `estimate` of `accounts` over layer 0 alone, to compare with Core's figures whatever is queued.
+pulledEstimates:
+SELECT a.id,
+       COALESCE((SELECT n.value FROM anchor_row n
+                 WHERE n.account_id = a.id AND n.layer = 0 AND n.local_day <= :today
+                 ORDER BY n.occurred_at DESC, n.id DESC LIMIT 1), 0)
+     + COALESCE((SELECT SUM(e.amount) FROM entry_row e
+                 WHERE e.account_id = a.id AND e.layer = 0
+                   AND e.local_day <= :today
+                   AND e.occurred_at > COALESCE((SELECT n.occurred_at FROM anchor_row n
+                                                 WHERE n.account_id = a.id AND n.layer = 0 AND n.local_day <= :today
+                                                 ORDER BY n.occurred_at DESC, n.id DESC LIMIT 1),
+                                                -9223372036854775808)), 0) AS estimate
+FROM account_row a
+WHERE a.workspace_id = :workspace AND a.layer = 0;
+
 byId:
 SELECT * FROM account WHERE id = ?;
 
