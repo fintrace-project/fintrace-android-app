@@ -11,6 +11,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -20,12 +22,15 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runEmptyComposeUiTest
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import com.github.melancholic.fintrace.core.domain.Account
 import com.github.melancholic.fintrace.core.domain.AccountId
 import com.github.melancholic.fintrace.core.domain.AccountRef
 import com.github.melancholic.fintrace.core.domain.Amount
 import com.github.melancholic.fintrace.core.domain.AnchorId
 import com.github.melancholic.fintrace.core.domain.Balance
+import com.github.melancholic.fintrace.core.domain.Category
 import com.github.melancholic.fintrace.core.domain.CategoryId
 import com.github.melancholic.fintrace.core.domain.CategoryRef
 import com.github.melancholic.fintrace.core.domain.FeedItem
@@ -41,6 +46,9 @@ import com.github.melancholic.fintrace.core.ui.StatusTarget
 import com.github.melancholic.fintrace.feature.accounts.AccountActions
 import com.github.melancholic.fintrace.feature.accounts.AccountContent
 import com.github.melancholic.fintrace.feature.accounts.AccountState
+import com.github.melancholic.fintrace.feature.manage.CategoryFormActions
+import com.github.melancholic.fintrace.feature.manage.CategoryFormContent
+import com.github.melancholic.fintrace.feature.manage.CategoryFormState
 import com.github.melancholic.fintrace.feature.manage.ListStage
 import com.github.melancholic.fintrace.feature.manage.WorkspacesActions
 import com.github.melancholic.fintrace.feature.manage.WorkspacesContent
@@ -55,6 +63,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 // The whole app over a FakeWorld, as FakeActivity starts it.
 @OptIn(ExperimentalTestApi::class)
@@ -313,6 +322,46 @@ class ScreensTest {
         }
         onNodeWithContentDescription("Menu").performClick()
         shows("Settings")
+    }
+
+    private fun category(parentArchived: Boolean = false) = CategoryFormState.Form(
+        id = "c",
+        editing = !parentArchived,
+        name = "Food",
+        icon = null,
+        parent = Category(CategoryId("p"), null, "Home", Kind.EXPENSE, null, parentArchived, null, null, false),
+        targets = emptyList(),
+        top = CategoryId("root"),
+        subcategories = emptyList(),
+        descendants = emptyList(),
+        savedName = "Food",
+        closesImport = false,
+        problem = null,
+        parentUnusable = parentArchived,
+    )
+
+    private val noActions = CategoryFormActions({}, {}, {}, {}, {}, {}, {}, {})
+
+    @Test
+    fun `the archive question stacks its buttons where the text is large`() {
+        RuntimeEnvironment.setFontScale(2f)
+        page { show ->
+            show { FintraceTheme { CategoryFormContent(category(), noActions) } }
+            open("Archive")
+
+            shows("Cancel")
+
+            assertTrue(onNodeWithText("Cancel").getUnclippedBoundsInRoot().width > 300.dp)
+        }
+    }
+
+    @Test
+    fun `an archived parent holds the button and says why`() = page { show ->
+        show { FintraceTheme { CategoryFormContent(category(parentArchived = true), noActions) } }
+
+        shows("Home cannot be used. Pick another.")
+
+        onNode(hasText("Add category") and hasClickAction()).assertIsNotEnabled()
     }
 
     @Composable

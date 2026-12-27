@@ -19,4 +19,5 @@ val manageModule: Module = module {
     // Not immediate: a write that closed the page inside the tap would hand a second tap to what is under it.
     single { ManageScope(CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
     viewModel { CategoriesViewModel(get(), get(), get(), get(), get<ManageScope>().scope) }
+    viewModel { params -> CategoryFormViewModel(params.get(), get(), get(), get(), get<ManageScope>().scope) }
 }
