@@ -333,8 +333,9 @@ class CorePullTest {
             rebuild("w1")
         }
         change()
+        core.onWrite = { _, _ -> respond("", HttpStatusCode.ServiceUnavailable) }
 
-        assertNull(phone.pass())
+        assertEquals(Stopped.Unavailable(503), phone.pass())
 
         assertEquals(listOf("Card at home", "Savings"), names())
         assertEquals(1, phone.database { queuedWriteQueries.unsettled().executeAsOne() })
@@ -551,6 +552,7 @@ class CorePullTest {
         }
         phone.clock.today.value = LocalDate(2027, 2, 4)
         core.workspace().balances = mapOf("card" to "450", "cash" to "100.5")
+        core.onWrite = { _, _ -> respond("", HttpStatusCode.ServiceUnavailable) }
 
         phone.pass()
 

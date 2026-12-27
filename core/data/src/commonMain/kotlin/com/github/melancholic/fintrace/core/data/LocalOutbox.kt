@@ -171,13 +171,14 @@ private const val WAITING = "WAITING"
 private const val REFUSED = "REFUSED"
 private const val REVISE = ".revise"
 
-private val Queued_write.isCreate get() = type.endsWith(".create") || type == "balance.record"
+internal val Queued_write.isCreate get() = type.endsWith(".create") || type == "balance.record"
 private val Queued_write.isUnsent get() = state == WAITING || state == REFUSED
-private val Queued_write.isRevise get() = type.endsWith(REVISE)
-private val Queued_write.thing get() = type.thing
+internal val Queued_write.isRevise get() = type.endsWith(REVISE)
+internal val Queued_write.isRemoval get() = type.endsWith(".cancel") || type == "balance.delete"
+internal val Queued_write.thing get() = type.thing
 private val String.thing get() = substringBefore('.')
 
-private fun Queued_write.write() = readWrite(format.toInt(), payload)
+internal fun Queued_write.write() = readWrite(format.toInt(), payload)
 
 private val Write.isRemoval get() = this is Write.CancelOperation || this is Write.CancelTransfer || this is Write.DeleteBalance
 
@@ -185,7 +186,7 @@ private val Write.isOfEntry
     get() = this is Write.CreateOperation || this is Write.ReviseOperation ||
         this is Write.CreateTransfer || this is Write.ReviseTransfer
 
-private val Write.asChange: Write?
+internal val Write.asChange: Write?
     get() = when (this) {
         is Write.CreateOperation -> Write.ReviseOperation(id, content)
         is Write.CreateTransfer -> Write.ReviseTransfer(id, content)
@@ -197,7 +198,7 @@ private val Write.asChange: Write?
 private val Write.isCreate get() = asChange != null || this is Write.RecordBalance
 
 // The unsent write with the later content: a create stays one.
-private fun Write.with(later: Write): Write = when {
+internal fun Write.with(later: Write): Write = when {
     this::class == later::class -> later
     this is Write.CreateOperation && later is Write.ReviseOperation -> copy(content = later.content)
     this is Write.CreateTransfer && later is Write.ReviseTransfer -> copy(content = later.content)

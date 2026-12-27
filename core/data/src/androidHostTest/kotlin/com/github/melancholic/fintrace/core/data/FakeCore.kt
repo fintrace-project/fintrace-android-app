@@ -5,9 +5,11 @@ import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.headersOf
+import io.ktor.http.content.TextContent
 
 internal const val MOMENT = "2027-02-03T09:00:00+02:00"
 private const val RECORDED = "2027-02-03T07:00:00Z"
@@ -131,9 +133,63 @@ internal class FakeCore {
 
     fun workspace(id: String = "w1") = workspaces.first { it.id == id }
 
+    // A write as it came, and as the test compares it: "POST w1/operations {…}".
+    class Sent(
+        val method: String,
+        val path: String,
+        val body: String,
+        val token: String?
+    ) {
+        override fun toString() = "$method $path $body".trim()
+    }
+
+    // Writes alone; `requests` holds the rest.
+    val sent = mutableListOf<Sent>()
+
+    // The ids Core has: a create of one again is ID_TAKEN.
+    val taken = mutableSetOf<String>()
+
+    // Answers a write in place of Core when not null. `commit` is Core's own answer, the write done.
+    var onWrite: (suspend MockRequestHandleScope.(sent: Sent, commit: () -> HttpResponseData) -> HttpResponseData?)? = null
+
+    // Core's `Date`, on every answer.
+    var date: String? = null
+
     val engine = MockEngine { request ->
+        if (request.method != HttpMethod.Get) return@MockEngine write(request)
         requests += request
         instead?.invoke(this, requests.lastIndex, request) ?: answer(request)
+    }
+
+    private suspend fun MockRequestHandleScope.write(request: HttpRequestData): HttpResponseData {
+        val write = Sent(
+            request.method.value,
+            request.url.encodedPath.removePrefix("/api/v1/workspaces/"),
+            (request.body as? TextContent)?.text.orEmpty(),
+            request.headers[HttpHeaders.Authorization],
+        )
+        sent += write
+        val commit = { commit(write) }
+        return onWrite?.invoke(this, write, commit) ?: commit()
+    }
+
+    private fun MockRequestHandleScope.commit(write: Sent): HttpResponseData {
+        if (write.method == "DELETE" && !write.path.contains("/accounts/a") && !write.path.contains("/categories/")) {
+            return respond("", HttpStatusCode.NoContent)
+        }
+        val id = Regex(""""(id|transferId)":"([^"]+)"""").find(write.body)?.groupValues?.get(2)
+        if (id != null && !taken.add(id)) return refusal(409, "ID_TAKEN")
+        return answered("""{"id":"$id"}""")
+    }
+
+    fun MockRequestHandleScope.answered(body: String) = respond(body, headers = headers("application/json"))
+
+    fun MockRequestHandleScope.refusal(status: Int, code: String) =
+        respond("""{"code":"$code"}""", HttpStatusCode.fromValue(status), headers("application/problem+json"))
+
+    private fun headers(type: String) = Headers.build {
+        append(HttpHeaders.ContentType, type)
+        date?.let { append(HttpHeaders.Date, it) }
     }
 
     private fun MockRequestHandleScope.answer(request: HttpRequestData): HttpResponseData {
@@ -152,13 +208,9 @@ internal class FakeCore {
             }
         }
         return if (body == null) {
-            respond(
-                """{"code":"NOT_FOUND"}""",
-                HttpStatusCode.NotFound,
-                headersOf(HttpHeaders.ContentType, "application/problem+json"),
-            )
+            refusal(404, "NOT_FOUND")
         } else {
-            respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+            answered(body)
         }
     }
 }

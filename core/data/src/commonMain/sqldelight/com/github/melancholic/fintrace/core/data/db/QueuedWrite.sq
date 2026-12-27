@@ -45,6 +45,16 @@ SELECT COUNT(*) FROM queued_write WHERE state IN ('WAITING', 'ATTEMPTED');
 refused:
 SELECT COUNT(*) FROM queued_write WHERE state = 'REFUSED';
 
+-- The one the replay sends next.
+next:
+SELECT * FROM queued_write WHERE state IN ('WAITING', 'ATTEMPTED') ORDER BY seq LIMIT 1;
+
+setState:
+UPDATE queued_write SET state = ? WHERE seq = ?;
+
+setRefused:
+UPDATE queued_write SET state = 'REFUSED', refusal = ? WHERE seq = ?;
+
 append:
 INSERT INTO queued_write (workspace_id, type, entity_id, format, payload, made_at, state)
 VALUES (?, ?, ?, ?, ?, ?, 'WAITING');
@@ -64,6 +74,9 @@ SELECT EXISTS (
   SELECT 1 FROM queued_write
   WHERE seq > ? AND workspace_id = ? AND (type LIKE 'account.%' OR type LIKE 'category.%')
 );
+
+setWrite:
+UPDATE queued_write SET type = ?, format = ?, payload = ? WHERE seq = ?;
 
 setContent:
 UPDATE queued_write SET format = ?, payload = ? WHERE seq = ?;

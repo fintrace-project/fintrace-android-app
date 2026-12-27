@@ -31,9 +31,8 @@ private fun LocalDatabase.counts() = Counts(
     refused = queuedWriteQueries.refused().executeAsOne().toInt(),
 )
 
-// A pass that got as far as pulling was signed in, let through and within Core's clock.
-private fun Stopped.disproved() =
-    this == Stopped.SignInNeeded || this == Stopped.AnotherUser || this is Stopped.NoAccess || this is Stopped.ClockAhead
+// A pass that got as far as pulling was signed in and let through.
+private fun Stopped.disproved() = this == Stopped.SignInNeeded || this == Stopped.AnotherUser || this is Stopped.NoAccess
 
 internal class LocalSync(
     private val pull: CorePull,
@@ -100,7 +99,7 @@ internal class LocalSync(
         user?.let(::adopt)
         current.update { it.copy(activity = SyncState.Activity.PULLING) }
         try {
-            val stopped = pull.pass { progress ->
+            val stopped = pull.pass({ activity -> current.update { it.copy(activity = activity) } }) { progress ->
                 current.update { it.copy(pulled = progress, stopped = it.stopped?.takeUnless(Stopped::disproved)) }
             }
             // Read here too: what is returned must not lag behind the watch.

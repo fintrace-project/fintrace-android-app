@@ -31,6 +31,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.io.IOException
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Instant
 
 internal const val FEED_PAGE_SIZE = 1_000
 
@@ -94,9 +96,11 @@ private class Answer(
     val body: String,
 )
 
+private val Exception.isServerError get() = this is NoVerdict && status in 500..599
+
 private fun userOf(state: SessionState) = (state as? SessionState.SignedIn)?.user?.id
 
-// One pass of the sync without the replay (contracts 3.7).
+// One pass of the sync: the replay, then the pull (contracts 3.7).
 internal class CorePull(
     private val store: LocalStore,
     private val session: Session,
@@ -109,13 +113,16 @@ internal class CorePull(
 ) {
     private val balanceCheck = BalanceCheck()
 
+    // By the last answer of Core.
+    private var phoneAhead = Duration.ZERO
+
     // Named in the log when something unexpected happens.
     private var stage = ""
 
     // Why the pass did not finish; null when it did.
-    suspend fun pass(report: (SyncState.Progress) -> Unit = {}): Stopped? = try {
+    suspend fun pass(activity: (SyncState.Activity) -> Unit = {}, report: (SyncState.Progress) -> Unit = {}): Stopped? = try {
         stage = "start"
-        signedInPass(report)
+        signedInPass(activity, report)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -137,7 +144,7 @@ internal class CorePull(
         }
     }
 
-    private suspend fun signedInPass(report: (SyncState.Progress) -> Unit): Stopped? {
+    private suspend fun signedInPass(activity: (SyncState.Activity) -> Unit, report: (SyncState.Progress) -> Unit): Stopped? {
         session.state.first { it != SessionState.Starting }
         val file = store.current() ?: return Stopped.SignInNeeded
         val settings = connection.settings.value
@@ -146,8 +153,9 @@ internal class CorePull(
             settings.accessClientSecret?.let { "CF-Access-Client-Secret" to it },
         ).toMap()
         var sent: String? = null
-        return CoreClient(settings.baseUrl, engine, access, token = { token(file).also { sent = it } }).use { client ->
-            Pass(file, client) { sent?.let { tokens.refused(it) } }.run(report)
+        val onDate = { core: Instant -> phoneAhead = time.now() - core }
+        return CoreClient(settings.baseUrl, engine, access, onDate, token = { token(file).also { sent = it } }).use { client ->
+            Pass(file, client) { sent?.let { tokens.refused(it) } }.run(activity, report)
         }
     }
 
@@ -174,11 +182,11 @@ internal class CorePull(
         private val file: LocalFile,
         private val client: CoreClient,
         private val renew: suspend () -> Unit,
-    ) {
+    ) : CoreCalls {
         private val day = clock.today.value
         private val today = day.toString()
 
-        private suspend fun <T> send(request: suspend CoreClient.() -> T): T {
+        override suspend fun <T> send(request: suspend CoreClient.() -> T): T {
             stage = "request"
             return try {
                 client.request()
@@ -201,10 +209,28 @@ internal class CorePull(
             return reading { read(response.body()) }
         }
 
-        suspend fun run(report: (SyncState.Progress) -> Unit): Stopped? {
+        suspend fun run(activity: (SyncState.Activity) -> Unit, report: (SyncState.Progress) -> Unit): Stopped? {
             val user = ask({ users.getCurrentProfile() }) { it.id }
             if (user != file.userId || !own()) return Stopped.AnotherUser
 
+            val held = replay { activity(SyncState.Activity.SENDING) }
+            activity(SyncState.Activity.PULLING)
+            // Why the queue is not empty matters more than what a pull met.
+            return pull(report).let { held ?: it }
+        }
+
+        // A write Core cannot take now must not keep the phone from its news.
+        private suspend fun replay(sending: () -> Unit): Stopped? = try {
+            Replay(file, this, time) { phoneAhead }.run(sending)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val stop = halting(e)
+            if (stop != null && !e.isServerError) throw e
+            stop ?: unexpected(e)
+        }
+
+        private suspend fun pull(report: (SyncState.Progress) -> Unit): Stopped? {
             val answer = send { workspaces.getWorkspaces(includeArchived = true) }
             val listed = reading { listedWorkspaces(answer.response.bodyAsText()) }.filterNot {
                 it is ListedWorkspace.Readable && it.workspace.status == WorkspaceStatus.DELETED
@@ -229,7 +255,7 @@ internal class CorePull(
                 } catch (e: Exception) {
                     val stop = halting(e)
                     // A 5xx may be this workspace's own; anything else halting would meet the next one too.
-                    if (stop != null && !(e is NoVerdict && e.status in 500..599)) return stop
+                    if (stop != null && !e.isServerError) return stop
                     val why = stop ?: unexpected(e)
                     if (failed == null || why !is Stopped.Unavailable) failed = why
                 }

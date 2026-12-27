@@ -22,4 +22,4 @@ internal fun readRefusal(problem: String?): Refusal {
     )
 }
 
-private fun JsonElement?.text(name: String) = ((this as? JsonObject)?.get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
+internal fun JsonElement?.text(name: String) = ((this as? JsonObject)?.get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
