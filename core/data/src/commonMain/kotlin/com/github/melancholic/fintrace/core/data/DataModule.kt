@@ -2,6 +2,7 @@ package com.github.melancholic.fintrace.core.data
 
 import com.github.melancholic.fintrace.core.domain.Ledger
 import com.github.melancholic.fintrace.core.domain.LocalData
+import com.github.melancholic.fintrace.core.domain.Outbox
 import com.github.melancholic.fintrace.core.domain.PhoneClock
 import com.github.melancholic.fintrace.core.domain.Statistics
 import com.github.melancholic.fintrace.core.domain.Sync
@@ -32,6 +33,7 @@ val dataModule: Module = module {
     single { LocalCopyHealth() }
     single { LocalStore(get(), get(), get<DataScope>().scope, health = get()) }
     single<Ledger> { LocalLedger(get(), get()) }
+    single<Outbox> { LocalOutbox(get()) }
     single<Statistics> { LocalStatistics(get()) }
     single<LocalData> { DeviceData(get()) }
     single<Sync> {
