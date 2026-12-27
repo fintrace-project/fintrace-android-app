@@ -22,4 +22,7 @@ val formsModule: Module = module {
     viewModel { params ->
         BalanceViewModel(AccountId(params.get()), get(), get(), get(), get(), get<FormsScope>().scope)
     }
+    viewModel { params ->
+        BookViewModel(params.get(), get(), get(), get(), get(), get<FormsScope>().scope)
+    }
 }

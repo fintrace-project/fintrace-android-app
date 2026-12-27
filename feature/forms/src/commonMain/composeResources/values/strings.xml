@@ -54,4 +54,12 @@
     <string name="balance_later">That time has not come yet.</string>
     <string name="balance_account_gone">This account is not here any more.</string>
     <string name="balance_account_archived">%1$s is archived, so it takes nothing new.</string>
+    <string name="book_title_spent">Where did %1$s go?</string>
+    <string name="book_title_found">Where did %1$s come from?</string>
+    <string name="book_text_spent">Saved as an expense on %1$s, just before the balance of %2$s, %3$s. The balance stays as it was counted.</string>
+    <string name="book_text_found">Saved as income on %1$s, just before the balance of %2$s, %3$s. The balance stays as it was counted.</string>
+    <string name="book_action">Book %1$s</string>
+    <string name="book_stale">The difference is updated after the sync, and can be booked then.</string>
+    <string name="book_refused">The entry for this difference is among the refused changes.</string>
+    <string name="book_closed">There is nothing to book here any more.</string>
 </resources>

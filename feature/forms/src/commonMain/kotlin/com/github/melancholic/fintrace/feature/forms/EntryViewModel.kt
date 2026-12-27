@@ -39,8 +39,6 @@ import kotlinx.datetime.LocalTime
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Instant
 
-private const val TILES = 7
-
 private val LAST_USED = compareByDescending<Account, Instant?>(nullsFirst()) { it.touchedAt }.thenBy { it.name }
 
 // The form of an operation and of a transfer: a new one may be switched between the two.
@@ -229,7 +227,7 @@ class EntryViewModel(
             twoAmounts = two,
             categories = categories,
             category = category,
-            tiles = kind?.let { tiles(categories, it, category) }.orEmpty(),
+            tiles = kind?.let { recentTiles(categories, it, category) }.orEmpty(),
             comment = draft.comment,
             day = date?.date,
             time = date?.time,
@@ -246,19 +244,6 @@ class EntryViewModel(
         val edited = original?.transfer ?: return false
         return edited.source.amount != edited.target.amount &&
             setOf(edited.source.accountId, edited.target.accountId) == setOf(account, target)
-    }
-
-    // Those used last; the chosen one always among them.
-    private fun tiles(
-        categories: CategoryTree,
-        kind: Kind,
-        chosen: Category?
-    ): List<Category> {
-        val recent = categories.all
-            .filter { it.kind == kind && !it.archived && it.parentId != null }
-            .sortedWith(compareByDescending<Category, Instant?>(nullsFirst()) { it.touchedAt }.thenBy { it.name })
-            .take(TILES)
-        return if (chosen == null || chosen in recent) recent else recent.take(TILES - 1) + chosen
     }
 
     private fun dateOf(draft: Draft): LocalDateTime? = when (draft.date) {

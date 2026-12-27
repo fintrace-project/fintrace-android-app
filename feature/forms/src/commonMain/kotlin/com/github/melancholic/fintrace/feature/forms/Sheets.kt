@@ -63,13 +63,14 @@ import org.jetbrains.compose.resources.stringResource
 // The categories used last as tiles, and the way to all of them.
 @Composable
 internal fun Categories(
-    state: EntryState.Form,
+    tiles: List<Category>,
+    chosen: CategoryId?,
     onChoose: (CategoryId) -> Unit,
     onAll: () -> Unit
 ) {
     val all = stringResource(Res.string.entry_all)
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
-        TileGrid(state.tiles + null, Modifier.padding(6.dp)) { category ->
+        TileGrid(tiles + null, Modifier.padding(6.dp)) { category ->
             if (category == null) {
                 EntityTile(
                     all,
@@ -84,7 +85,7 @@ internal fun Categories(
                     onClick = onAll,
                 )
             } else {
-                CategoryTile(category, state.category?.id, onClick = { onChoose(category.id) })
+                CategoryTile(category, chosen, onClick = { onChoose(category.id) })
             }
         }
     }

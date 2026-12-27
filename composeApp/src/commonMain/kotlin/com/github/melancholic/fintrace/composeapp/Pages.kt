@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -26,10 +30,12 @@ import com.github.melancholic.fintrace.composeapp.resources.page_settings
 import com.github.melancholic.fintrace.composeapp.resources.tab_operations
 import com.github.melancholic.fintrace.composeapp.resources.tab_statistics
 import com.github.melancholic.fintrace.core.domain.AccountId
+import com.github.melancholic.fintrace.core.domain.AnchorId
 import com.github.melancholic.fintrace.core.domain.FeedItem
 import com.github.melancholic.fintrace.core.domain.Operation
 import com.github.melancholic.fintrace.core.domain.RecordedBalance
 import com.github.melancholic.fintrace.core.domain.Transfer
+import com.github.melancholic.fintrace.core.domain.newId
 import com.github.melancholic.fintrace.core.ui.PageScaffold
 import com.github.melancholic.fintrace.feature.accounts.AccountActions
 import com.github.melancholic.fintrace.feature.accounts.AccountFormScreen
@@ -37,6 +43,8 @@ import com.github.melancholic.fintrace.feature.accounts.AccountScreen
 import com.github.melancholic.fintrace.feature.accounts.AccountsScreen
 import com.github.melancholic.fintrace.feature.feed.FeedScreen
 import com.github.melancholic.fintrace.feature.forms.BalanceScreen
+import com.github.melancholic.fintrace.feature.forms.BookRequest
+import com.github.melancholic.fintrace.feature.forms.BookSheet
 import com.github.melancholic.fintrace.feature.forms.EntryMode
 import com.github.melancholic.fintrace.feature.forms.EntryRequest
 import com.github.melancholic.fintrace.feature.forms.EntryScreen
@@ -139,6 +147,9 @@ private fun overviewActions(navigation: NavController, onTab: (Tab) -> Unit) = O
 private fun NavGraphBuilder.account(navigation: NavController, back: () -> Unit) {
     composable<AccountRoute> { entry ->
         val account = entry.toRoute<AccountRoute>().accountId
+        // Which difference is being booked, and a name of its own for each opening of the sheet.
+        var booked by rememberSaveable { mutableStateOf<String?>(null) }
+        var opening by rememberSaveable { mutableStateOf("") }
         AccountScreen(
             AccountId(account),
             AccountActions(
@@ -146,10 +157,15 @@ private fun NavGraphBuilder.account(navigation: NavController, back: () -> Unit)
                 edit = { navigation.openForm(AccountFormRoute(FormMode.EDIT, account)) },
                 recordBalance = { navigation.openForm(BalanceFormRoute(account)) },
                 entry = { navigation.openForm(editing(it, account)) },
-                // Booked as any operation: the route carries no amount.
-                book = { navigation.openForm(EntryFormRoute(accountId = account)) },
+                book = {
+                    booked = it.id.value
+                    opening = newId()
+                },
             ),
         )
+        booked?.let {
+            BookSheet(BookRequest(AccountId(account), AnchorId(it)), opening, onClose = { booked = null })
+        }
     }
 }
 
