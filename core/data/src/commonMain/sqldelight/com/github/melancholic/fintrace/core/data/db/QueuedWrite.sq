@@ -25,9 +25,12 @@ SELECT DISTINCT workspace_id FROM queued_write WHERE state <> 'LANDED';
 unsettledOfWorkspace:
 SELECT COUNT(*) FROM queued_write WHERE workspace_id = ? AND state <> 'LANDED';
 
--- Those layer 1 is made of.
+-- Those layer 1 is made of, in the order made.
 applicable:
-SELECT COUNT(*) FROM queued_write WHERE workspace_id = ? AND state <> 'REFUSED';
+SELECT * FROM queued_write WHERE workspace_id = ? AND state <> 'REFUSED' ORDER BY seq;
+
+workspaces:
+SELECT DISTINCT workspace_id FROM queued_write;
 
 deleteLanded:
 DELETE FROM queued_write WHERE workspace_id = ? AND state = 'LANDED';

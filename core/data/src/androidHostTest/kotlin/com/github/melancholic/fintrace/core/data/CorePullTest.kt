@@ -1,7 +1,7 @@
 package com.github.melancholic.fintrace.core.data
 
-import com.github.melancholic.fintrace.core.data.db.Account_row
 import com.github.melancholic.fintrace.core.data.db.Queued_write
+import com.github.melancholic.fintrace.core.domain.AccountId
 import com.github.melancholic.fintrace.core.domain.Amount
 import com.github.melancholic.fintrace.core.domain.Balance
 import com.github.melancholic.fintrace.core.domain.Money
@@ -11,6 +11,7 @@ import com.github.melancholic.fintrace.core.domain.SyncState
 import com.github.melancholic.fintrace.core.domain.Transfer
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.core.domain.WorkspaceStatus
+import com.github.melancholic.fintrace.core.domain.Write
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.http.HttpHeaders
@@ -302,7 +303,8 @@ class CorePullTest {
     }
 
     private fun queue(state: String, workspace: String = "w1") = phone.database {
-        queuedWriteQueries.insertRow(Queued_write(1, workspace, "account.create", "a9", 1, "{}", 0, state, null))
+        val write = Write.CreateAccount(AccountId("a9"), "Savings", "EUR", null, null).stored()
+        queuedWriteQueries.insertRow(Queued_write(1, workspace, write.type, write.entityId, 1, write.payload, 0, state, null))
     }
 
     @Test
@@ -328,7 +330,7 @@ class CorePullTest {
         queue("WAITING")
         phone.database {
             queuedWriteQueries.insertRow(Queued_write(2, "w1", "operation.create", "o9", 1, "{}", 0, "LANDED", null))
-            accountRowQueries.insertRow(Account_row(1, "a9", "w1", "Savings", "EUR", null, 0, null, null, 1))
+            rebuild("w1")
         }
         change()
 
@@ -336,7 +338,7 @@ class CorePullTest {
 
         assertEquals(listOf("Card at home", "Savings"), names())
         assertEquals(1, phone.database { queuedWriteQueries.unsettled().executeAsOne() })
-        assertEquals(1, phone.database { queuedWriteQueries.applicable("w1").executeAsOne() })
+        assertEquals(1, phone.database { queuedWriteQueries.applicable("w1").executeAsList().size })
     }
 
     @Test
@@ -537,6 +539,23 @@ class CorePullTest {
         }
 
         assertEquals(Stopped.AppOutdated, phone.pass())
+    }
+
+    @Test
+    fun `a new day's figure shows under a queued rename`() {
+        phone.pass()
+        phone.database {
+            val write = Write.ReviseAccount(AccountId("card"), "Renamed", null).stored()
+            queuedWriteQueries.insertRow(Queued_write(1, "w1", write.type, write.entityId, 1, write.payload, 0, "WAITING", null))
+            rebuild("w1")
+        }
+        phone.clock.today.value = LocalDate(2027, 2, 4)
+        core.workspace().balances = mapOf("card" to "450", "cash" to "100.5")
+
+        phone.pass()
+
+        val card = phone.seen().accounts.single { it.name == "Renamed" }
+        assertEquals(Amount(4_500_000), card.balance.amount)
     }
 
     @Test
