@@ -5,6 +5,12 @@ plugins {
     id("fintrace.spotless")
 }
 
+val appVersion = providers.gradleProperty("appVersion").getOrElse("0.0.1")
+
+// Set by the release workflow; without them the release build is unsigned.
+val keystore = providers.environmentVariable("RELEASE_KEYSTORE").orNull
+val keystorePassword = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").orNull
+
 android {
     namespace = "com.github.melancholic.fintrace"
     compileSdk {
@@ -14,8 +20,17 @@ android {
         applicationId = "com.github.melancholic.fintrace"
         minSdk = version("minSdk").toInt()
         targetSdk = version("targetSdk").toInt()
-        versionCode = 1
-        versionName = "0.0.1"
+        versionCode = versionCodeOf(appVersion)
+        versionName = appVersion
+    }
+    if (keystore != null) {
+        val release = signingConfigs.create("release") {
+            storeFile = file(keystore)
+            storePassword = keystorePassword
+            keyAlias = "fintrace"
+            keyPassword = keystorePassword
+        }
+        buildTypes.getByName("release") { signingConfig = release }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
