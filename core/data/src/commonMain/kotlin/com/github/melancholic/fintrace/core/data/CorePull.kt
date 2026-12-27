@@ -32,8 +32,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.io.IOException
 import kotlin.time.Clock
 
-// The most Core v0.1.1 gives; 7.2b raises it.
-internal const val FEED_PAGE_SIZE = 100
+internal const val FEED_PAGE_SIZE = 1_000
 
 // Ends the whole pass, whatever was being asked.
 private class Halt(
