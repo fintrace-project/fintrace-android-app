@@ -288,6 +288,33 @@ class ScreensTest {
         assertEquals(listOf(StatusTarget.SIGN_IN), asked)
     }
 
+    @Test
+    fun `a second tap on Close reaches neither the menu nor the workspace's name`() = app(Scenario.ORDINARY) {
+        shows("Latest")
+        listOf("Menu" to "Settings", "Personal" to "Holiday").forEach { (under, opens) ->
+            onNodeWithContentDescription("Add an operation").performClick()
+            shows("Add expense")
+            waitForIdle()
+
+            // Held in the middle of the way back.
+            mainClock.autoAdvance = false
+            onNodeWithContentDescription("Close").performClick()
+            mainClock.advanceTimeByFrame()
+            mainClock.advanceTimeByFrame()
+            if (under == "Menu") {
+                onNodeWithContentDescription(under).performClick()
+            } else {
+                onNodeWithText(under).performClick()
+            }
+            mainClock.autoAdvance = true
+            waitForIdle()
+
+            lacks(opens)
+        }
+        onNodeWithContentDescription("Menu").performClick()
+        shows("Settings")
+    }
+
     @Composable
     private fun AccountPage(planned: List<FeedItem>, past: List<FeedItem>) {
         val account = Account(REF.id, "Card", "EUR", null, false, Balance(Amount(0), false, 0), null, false)

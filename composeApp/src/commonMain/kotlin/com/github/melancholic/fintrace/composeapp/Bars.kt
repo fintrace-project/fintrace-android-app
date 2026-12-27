@@ -68,6 +68,8 @@ internal fun WorkspaceBar(
     workspace: Workspace?,
     sync: SyncState,
     progress: SyncState.Progress?,
+    // False while pages are changing: a second tap on a closing form's Close or Back lands on this bar.
+    settled: () -> Boolean,
     onWorkspaces: () -> Unit,
     onCategories: () -> Unit,
     onRefused: () -> Unit,
@@ -80,8 +82,8 @@ internal fun WorkspaceBar(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.weight(1f)) { Pill(workspace?.name.orEmpty(), onWorkspaces) }
-            Menu(sync.refused, onCategories, onRefused, onSettings)
+            Box(Modifier.weight(1f)) { Pill(workspace?.name.orEmpty()) { if (settled()) onWorkspaces() } }
+            Menu(sync.refused, settled, onCategories, onRefused, onSettings)
         }
         if (workspace?.status == WorkspaceStatus.ARCHIVED) ArchivedStrip()
         StatusStrip(sync, onStatus, progress = progress)
@@ -129,6 +131,7 @@ private fun Pill(name: String, onClick: () -> Unit) {
 @Composable
 private fun Menu(
     refused: Int,
+    settled: () -> Boolean,
     onCategories: () -> Unit,
     onRefused: () -> Unit,
     onSettings: () -> Unit,
@@ -152,7 +155,7 @@ private fun Menu(
     Box {
         Row(
             Modifier.clip(CircleShape)
-                .clickable(role = Role.Button) { open = true }
+                .clickable(role = Role.Button) { if (settled()) open = true }
                 .defaultMinSize(48.dp, 48.dp)
                 .padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
