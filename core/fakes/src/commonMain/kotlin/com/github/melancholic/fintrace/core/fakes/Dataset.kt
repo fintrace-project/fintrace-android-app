@@ -4,6 +4,8 @@ import com.github.melancholic.fintrace.core.domain.AccountId
 import com.github.melancholic.fintrace.core.domain.AccountRef
 import com.github.melancholic.fintrace.core.domain.Amount
 import com.github.melancholic.fintrace.core.domain.AnchorId
+import com.github.melancholic.fintrace.core.domain.CategoryContent
+import com.github.melancholic.fintrace.core.domain.CategoryId
 import com.github.melancholic.fintrace.core.domain.CategoryRef
 import com.github.melancholic.fintrace.core.domain.InitialBalance
 import com.github.melancholic.fintrace.core.domain.Kind
@@ -14,6 +16,7 @@ import com.github.melancholic.fintrace.core.domain.RefusedWrite
 import com.github.melancholic.fintrace.core.domain.SessionState
 import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.domain.SyncState
+import com.github.melancholic.fintrace.core.domain.SystemCategory
 import com.github.melancholic.fintrace.core.domain.Transfer
 import com.github.melancholic.fintrace.core.domain.User
 import com.github.melancholic.fintrace.core.domain.WorkspaceStatus
@@ -314,6 +317,7 @@ private fun refusedDataset(): Dataset {
     val household = Household()
     val book = household.book
     val closed = book.category("Subscriptions", Kind.EXPENSE, icon = null, book.expense, archived = true)
+    val coffee = book.category("Coffee", Kind.EXPENSE, "icon.food.coffee", book.expense)
     val home = book.build()
     val travel = AccountId(fakeId(space = 3, number = 1))
 
@@ -345,6 +349,20 @@ private fun refusedDataset(): Dataset {
     )
 
     val account = Write.CreateAccount(travel, "Travel card", "EUR", icon = null, InitialBalance(units(100), daysAgo(0)))
+    // Changed here, deleted elsewhere.
+    val gone = expense(6, household.card.id, coffee, 4).let { Write.ReviseOperation(it.id, it.content) }
+    // A category refused, with what was made inside it.
+    val expenses = home.categories.first { it.system == SystemCategory.EXPENSE_ROOT }.id
+    val pets = Write.CreateCategory(
+        CategoryId(fakeId(space = 3, number = 7)),
+        Kind.EXPENSE,
+        CategoryContent(expenses, "Pets", icon = null),
+    )
+    val litter = Write.CreateCategory(
+        CategoryId(fakeId(space = 3, number = 8)),
+        Kind.EXPENSE,
+        CategoryContent(pets.id, "Litter", icon = null),
+    )
     val balance = Write.RecordBalance(
         AnchorId(fakeId(space = 3, number = 5)),
         household.cash.id,
@@ -353,13 +371,17 @@ private fun refusedDataset(): Dataset {
     )
     return Dataset(
         listOf(home, emptyBook(space = 2)),
-        sync = SyncState(refused = 5, lastPassAt = NOW.instant),
+        sync = SyncState(refused = 9, lastPassAt = NOW.instant),
         refused = listOf(
             refused(1, account, "VALIDATION_FAILED", field = "name", waiting = 2),
             refused(2, expense(2, travel, household.groceries, 20), "NOT_FOUND", waitsFor = 1),
             refused(3, expense(3, travel, household.groceries, 30), "NOT_FOUND", waitsFor = 1),
             refused(4, expense(4, household.card.id, closed, 10), "CATEGORY_ARCHIVED"),
-            refused(5, balance, "ANCHOR_ORDER"),
+            refused(5, gone, "NOT_FOUND"),
+            refused(6, pets, "VALIDATION_FAILED", field = "name", waiting = 2),
+            refused(7, litter, "NOT_FOUND", waitsFor = 6, waiting = 1),
+            refused(8, expense(9, household.card.id, CategoryRef(litter.id, "Litter", icon = null), 15), "NOT_FOUND", waitsFor = 7),
+            refused(9, balance, "ANCHOR_ORDER"),
         ),
     )
 }
