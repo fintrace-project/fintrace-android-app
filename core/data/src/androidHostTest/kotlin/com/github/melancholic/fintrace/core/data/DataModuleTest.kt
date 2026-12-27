@@ -4,6 +4,7 @@ import com.github.melancholic.fintrace.core.domain.AccessTokens
 import com.github.melancholic.fintrace.core.domain.Connection
 import com.github.melancholic.fintrace.core.domain.Ledger
 import com.github.melancholic.fintrace.core.domain.LocalData
+import com.github.melancholic.fintrace.core.domain.Outbox
 import com.github.melancholic.fintrace.core.domain.PhoneClock
 import com.github.melancholic.fintrace.core.domain.Session
 import com.github.melancholic.fintrace.core.domain.Statistics
@@ -35,13 +36,14 @@ class DataModuleTest {
 
         val answered = listOf(
             koin.get<Ledger>(),
+            koin.get<Outbox>(),
             koin.get<Sync>(),
             koin.get<Statistics>(),
             koin.get<LocalData>(),
             koin.get<PhoneClock>(),
         )
 
-        assertEquals(5, answered.size)
+        assertEquals(6, answered.size)
         koin.get<DataScope>().scope.cancel()
         app.close()
     }

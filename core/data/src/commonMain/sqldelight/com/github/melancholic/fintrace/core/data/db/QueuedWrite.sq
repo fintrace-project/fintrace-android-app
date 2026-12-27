@@ -44,3 +44,32 @@ SELECT COUNT(*) FROM queued_write WHERE state IN ('WAITING', 'ATTEMPTED');
 
 refused:
 SELECT COUNT(*) FROM queued_write WHERE state = 'REFUSED';
+
+append:
+INSERT INTO queued_write (workspace_id, type, entity_id, format, payload, made_at, state)
+VALUES (?, ?, ?, ?, ?, ?, 'WAITING');
+
+ofEntity:
+SELECT * FROM queued_write WHERE entity_id = ? ORDER BY seq;
+
+bySeq:
+SELECT * FROM queued_write WHERE seq = ?;
+
+refusedWrites:
+SELECT * FROM queued_write WHERE state = 'REFUSED' ORDER BY seq;
+
+-- What an entry changed in its place could name before it is made.
+laterAccountOrCategory:
+SELECT EXISTS (
+  SELECT 1 FROM queued_write
+  WHERE seq > ? AND workspace_id = ? AND (type LIKE 'account.%' OR type LIKE 'category.%')
+);
+
+setContent:
+UPDATE queued_write SET format = ?, payload = ? WHERE seq = ?;
+
+sendAgain:
+UPDATE queued_write SET state = 'WAITING', refusal = NULL WHERE seq = ?;
+
+deleteBySeq:
+DELETE FROM queued_write WHERE seq = ?;

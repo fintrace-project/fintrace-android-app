@@ -133,13 +133,13 @@ internal class LocalLedger(
     }
 }
 
-private fun instant(micros: Long) = Instant.fromEpochSeconds(micros.floorDiv(1_000_000L), micros.mod(1_000_000L) * 1_000)
+internal fun instant(micros: Long) = Instant.fromEpochSeconds(micros.floorDiv(1_000_000L), micros.mod(1_000_000L) * 1_000)
 
 private fun occurred(micros: Long, offsetSeconds: Long) = OccurredAt(micros, UtcOffset(seconds = offsetSeconds.toInt()))
 
 private fun planned(day: String, today: LocalDate) = LocalDate.parse(day) > today
 
-private fun LocalDatabase.allWorkspaces(): List<Workspace> {
+internal fun LocalDatabase.allWorkspaces(): List<Workspace> {
     val queued = queuedWriteQueries.workspacesWithWrites().executeAsList().toSet()
     return workspaceQueries.listed().executeAsList().sortedWith(byRecentUse).map {
         val status = WorkspaceStatus.valueOf(it.status)
@@ -169,8 +169,8 @@ private fun LocalDatabase.anchors(account: AccountRef): List<RecordedBalance> =
             value = Amount(it.value_),
             difference = it.difference?.let(::Amount),
             at = occurred(it.occurred_at, it.offset_seconds),
-            // A queued opening balance is under its account's id, and goes only with the account.
-            deletable = index == 0 && !(pending && it.id == account.id.value),
+            // An opening balance not pulled yet is under its account's id, and goes only with the account.
+            deletable = index == 0 && it.id != account.id.value,
             pending = pending,
         )
     }
