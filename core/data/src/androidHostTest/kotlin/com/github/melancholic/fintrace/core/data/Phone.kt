@@ -84,7 +84,7 @@ internal class Phone : AutoCloseable {
         Seen(
             accounts = accounts,
             categories = ledger.categories(id).first().all.map { it.name }.sorted(),
-            feed = ledger.feed(id, 1_000).first(),
+            feed = ledger.feed(id, 10_000).first(),
             recorded = accounts.flatMap { ledger.recordedBalances(it.id).first() },
             totals = statistics.totals(id).first(),
         )

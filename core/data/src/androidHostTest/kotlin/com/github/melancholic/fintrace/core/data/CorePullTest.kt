@@ -577,24 +577,24 @@ class CorePullTest {
 
     @Test
     fun `the feed is paged to its end`() {
-        core.workspace().feed = (1..250).map { operationJson("o%03d".format(it)) }
+        core.workspace().feed = (1..2_500).map { operationJson("o%04d".format(it)) }
 
         phone.pass()
 
-        assertEquals(250, ids().size)
+        assertEquals(2_500, ids().size)
         val pages = core.requests.filter { it.url.encodedPath.endsWith("/feed") }
-        assertEquals(listOf(null, "100", "200"), pages.map { it.url.parameters["older"] })
-        assertTrue(pages.all { it.url.parameters["size"] == "100" })
+        assertEquals(listOf(null, "1000", "2000"), pages.map { it.url.parameters["older"] })
+        assertTrue(pages.all { it.url.parameters["size"] == "1000" })
     }
 
     @Test
     fun `an entry that came on two pages is kept once, as it came last`() {
-        core.workspace().feed = (1..100).map { operationJson("o%03d".format(it)) } + operationJson("o001", "99")
+        core.workspace().feed = (1..1_000).map { operationJson("o%04d".format(it)) } + operationJson("o0001", "99")
 
         assertNull(phone.pass())
 
-        assertEquals(100, ids().size)
-        val twice = phone.seen().feed.items.map { it as Operation }.single { it.id.value == "o001" }
+        assertEquals(1_000, ids().size)
+        val twice = phone.seen().feed.items.map { it as Operation }.single { it.id.value == "o0001" }
         assertEquals(Amount(990_000), twice.amount)
     }
 
