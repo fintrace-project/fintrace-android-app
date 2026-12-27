@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -246,7 +247,7 @@ private fun EntryForm(state: EntryState.Form, actions: EntryActions) {
         }
         PlannedNote(state)
         if (state.type != EntryType.TRANSFER) {
-            Categories(state, onChoose = actions.category, onAll = { open(Sheet.CATEGORY) })
+            Categories(state.tiles, state.category?.id, onChoose = actions.category, onAll = { open(Sheet.CATEGORY) })
         }
         Comment(state.comment, actions.comment)
         if (state.closesImport) {
@@ -484,12 +485,16 @@ private fun PlannedNote(state: EntryState.Form) {
 }
 
 @Composable
-private fun Comment(comment: String, onComment: (String) -> Unit) {
+internal fun Comment(
+    comment: String,
+    onComment: (String) -> Unit,
+    color: Color = MaterialTheme.colorScheme.surface,
+) {
     val field = rememberTextFieldState(comment)
     LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect(onComment) }
     val label = stringResource(Res.string.entry_comment)
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = color) {
         Row(
             Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
