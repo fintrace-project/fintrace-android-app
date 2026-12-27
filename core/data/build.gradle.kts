@@ -27,6 +27,7 @@ kotlin {
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.ktor.client.mock)
+            implementation(libs.robolectric)
             implementation(libs.sqldelight.jvm.driver)
         }
     }
