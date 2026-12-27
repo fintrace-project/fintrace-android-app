@@ -19,8 +19,10 @@ import com.github.melancholic.fintrace.core.domain.User
 import com.github.melancholic.fintrace.core.domain.WorkspaceStatus
 import com.github.melancholic.fintrace.core.domain.Write
 import com.github.melancholic.fintrace.core.domain.WriteId
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 internal val USER = User(id = fakeId(space = 9, number = 1), username = "user", name = "Test User", email = "user@example.com")
 
@@ -35,6 +37,9 @@ internal class Dataset(
     val refused: List<RefusedWrite> = emptyList(),
     val creationEnd: CreationEnd = CreationEnd.DONE,
     val importEnd: ImportEnd = ImportEnd.DONE,
+    val listed: Boolean = true, // Core's list was fetched at least once
+    val opened: Boolean = true, // the first book is the open workspace
+    val openTakes: Duration = Duration.ZERO,
 )
 
 internal fun datasetOf(scenario: Scenario): Dataset {
@@ -113,7 +118,115 @@ internal fun datasetOf(scenario: Scenario): Dataset {
             ),
             sync = SyncState(waiting = 1, stopped = Stopped.ClockAhead(12.minutes), lastPassAt = anHourAgo),
         )
+
+        Scenario.WORKSPACES -> Dataset(threeBooks(), opened = false)
+
+        Scenario.UNLISTED -> Dataset(
+            emptyList(),
+            sync = SyncState(SyncState.Activity.PULLING),
+            listed = false,
+            opened = false,
+        )
+
+        Scenario.UNLISTED_OFFLINE -> Dataset(
+            emptyList(),
+            sync = SyncState(stopped = Stopped.Offline),
+            listed = false,
+            opened = false,
+        )
+
+        Scenario.NO_WORKSPACES -> Dataset(emptyList(), opened = false)
+
+        Scenario.NOT_FETCHED -> Dataset(
+            unfetchedBooks(),
+            sync = SyncState(SyncState.Activity.PULLING),
+            opened = false,
+        )
+
+        Scenario.NOT_FETCHED_OFFLINE -> Dataset(
+            unfetchedBooks(),
+            sync = SyncState(stopped = Stopped.Offline),
+            opened = false,
+        )
+
+        Scenario.SYNCING -> {
+            val books = listOf(Household().book.build()) + unfetchedBooks().drop(1)
+            Dataset(
+                books,
+                sync = SyncState(SyncState.Activity.PULLING, pulled = SyncState.Progress(1, 3, books[1].workspace.id)),
+                opened = false,
+            )
+        }
+
+        Scenario.IMPORTING -> {
+            val (personal, holiday, household) = threeBooks()
+            val importing = holiday.workspace.copy(status = WorkspaceStatus.IMPORTING, pulledAt = null, writable = false)
+            Dataset(
+                listOf(personal, BookBuilder(2, "Holiday").build().copy(workspace = importing), household),
+                opened = false,
+            )
+        }
+
+        Scenario.GONE -> goneDataset()
+
+        Scenario.UNLISTED_SIGN_IN -> Dataset(
+            emptyList(),
+            session = SessionState.SignedIn(USER, expired = true),
+            sync = SyncState(stopped = Stopped.SignInNeeded),
+            listed = false,
+            opened = false,
+        )
+
+        Scenario.SYNCING_ONE -> {
+            val books = listOf(Household().book.build()) + unfetchedBooks().drop(1)
+            Dataset(
+                books,
+                sync = SyncState(SyncState.Activity.PULLING, pulled = SyncState.Progress(0, 1, books[1].workspace.id)),
+                opened = false,
+            )
+        }
+
+        Scenario.SLOW_OPEN -> Dataset(threeBooks(), opened = false, openTakes = 5.seconds)
     }
+}
+
+// An active, a new and an archived workspace.
+private fun threeBooks() = listOf(
+    Household().book.build(),
+    emptyBook(space = 2),
+    BookBuilder(3, "Household", WorkspaceStatus.ARCHIVED).systemCategories().build(),
+)
+
+private fun unfetchedBooks() = listOf(
+    BookBuilder(1, "Personal", pulledAt = null).build(),
+    BookBuilder(2, "Holiday", WorkspaceStatus.NEW, pulledAt = null, defaultCurrency = "USD").build(),
+    BookBuilder(3, "Household", WorkspaceStatus.ARCHIVED, pulledAt = null).build(),
+)
+
+private fun goneDataset(): Dataset {
+    val (personal, holiday) = threeBooks()
+    val gone = holiday.copy(workspace = holiday.workspace.copy(gone = true, writable = false))
+    val write = Write.RecordBalance(
+        AnchorId(fakeId(space = 3, number = 5)),
+        AccountId(fakeId(space = 3, number = 1)),
+        units(180),
+        daysAgo(6),
+    )
+    val refused = RefusedWrite(
+        WriteId(1),
+        gone.workspace,
+        write,
+        madeAt = NOW.instant - 1.hours,
+        Refusal("NOT_FOUND", emptySet(), traceId = "trace-1"),
+        waitsFor = null,
+        waiting = 0,
+    )
+    return Dataset(
+        listOf(personal, gone),
+        sync = SyncState(refused = 1, lastPassAt = NOW.instant),
+        refused = listOf(refused),
+        opened = false,
+    )
 }
 
 private fun ordinaryBooks() = listOf(Household().book.build(), emptyBook(space = 2))

@@ -44,4 +44,34 @@ enum class Scenario {
 
     // ORDINARY with money in a currency there is no rate for.
     MISSING_RATE,
+
+    // The workspace list with none open: an active, a new and an archived one.
+    WORKSPACES,
+
+    // Signed in, the list not here yet: being fetched, or no network.
+    UNLISTED,
+    UNLISTED_OFFLINE,
+    NO_WORKSPACES,
+
+    // The list alone, no ledger yet: online, and offline.
+    NOT_FETCHED,
+    NOT_FETCHED_OFFLINE,
+
+    // A first sync that has lasted: one of three in, none open.
+    SYNCING,
+
+    // One of the three being imported.
+    IMPORTING,
+
+    // One deleted elsewhere, kept for a refused write.
+    GONE,
+
+    // The list never fetched, for want of a sign-in.
+    UNLISTED_SIGN_IN,
+
+    // A long pull of one workspace alone.
+    SYNCING_ONE,
+
+    // WORKSPACES, where opening takes as long as behind a big save.
+    SLOW_OPEN,
 }

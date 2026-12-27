@@ -37,6 +37,7 @@ import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.core.domain.WorkspaceStatus
 import com.github.melancholic.fintrace.core.domain.Write
 import com.github.melancholic.fintrace.core.domain.WriteId
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -50,7 +51,7 @@ class FakeWorld(
 ) {
     private val data = datasetOf(scenario)
     private val books = MutableStateFlow(data.books)
-    private val open = MutableStateFlow(data.books.firstOrNull()?.workspace?.id)
+    private val open = MutableStateFlow(data.books.firstOrNull()?.workspace?.id.takeIf { data.opened })
     private val refusedWrites = MutableStateFlow(data.refused)
     private val syncState = MutableStateFlow(data.sync)
 
@@ -63,11 +64,12 @@ class FakeWorld(
     val ledger: Ledger = object : Ledger {
         override fun workspaces() = books.map { all -> all.map { it.workspace } }
 
-        override fun workspaceList() = workspaces()
+        override fun workspaceList() = workspaces().map { list -> list.takeIf { data.listed } }
 
         override fun openWorkspace() = combine(open, books) { id, all -> all.of(id)?.workspace }
 
         override suspend fun open(id: WorkspaceId) {
+            delay(data.openTakes)
             open.value = id
         }
 

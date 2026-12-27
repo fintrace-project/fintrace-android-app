@@ -33,6 +33,21 @@ import kotlin.test.assertTrue
 
 private const val ALL = 1_000
 
+private val NONE_OPEN = listOf(
+    Scenario.WORKSPACES,
+    Scenario.UNLISTED,
+    Scenario.UNLISTED_OFFLINE,
+    Scenario.NO_WORKSPACES,
+    Scenario.NOT_FETCHED,
+    Scenario.NOT_FETCHED_OFFLINE,
+    Scenario.SYNCING,
+    Scenario.IMPORTING,
+    Scenario.GONE,
+    Scenario.UNLISTED_SIGN_IN,
+    Scenario.SYNCING_ONE,
+    Scenario.SLOW_OPEN,
+)
+
 class FakeWorldTest {
     private suspend fun FakeWorld.home(): Workspace = assertNotNull(ledger.openWorkspace().first())
 
@@ -42,8 +57,9 @@ class FakeWorldTest {
     fun `the ledger answers in every scenario`() = runTest {
         Scenario.entries.forEach { scenario ->
             val ledger = FakeWorld(scenario).ledger
-            val open = assertNotNull(ledger.openWorkspace().first(), scenario.name)
-            assertTrue(open in ledger.workspaces().first(), scenario.name)
+            val open = ledger.openWorkspace().first()
+            assertEquals(scenario in NONE_OPEN, open == null, scenario.name)
+            if (open != null) assertTrue(open in ledger.workspaces().first(), scenario.name)
 
             ledger.workspaces().first().forEach { workspace ->
                 val accounts = ledger.accounts(workspace.id).first()
@@ -80,7 +96,7 @@ class FakeWorldTest {
     fun `the other interfaces answer in every scenario`() = runTest {
         Scenario.entries.forEach { scenario ->
             val world = FakeWorld(scenario)
-            val open = world.home()
+            val open = world.ledger.openWorkspace().first()
 
             val refused = world.outbox.refused().first()
             refused.forEach { assertEquals(it, world.outbox.refused(it.id)) }
@@ -88,7 +104,7 @@ class FakeWorldTest {
             assertEquals(refused.size, world.sync.state.value.refused, scenario.name)
             assertEquals(world.sync.state.value, world.sync.run().also { world.sync.request() })
             assertEquals(world.sync.state.value.waiting + refused.size, world.localData.unsettled())
-            assertEquals(open.pulledAt == null, world.statistics.totals(open.id).first() == null, scenario.name)
+            open?.let { assertEquals(it.pulledAt == null, world.statistics.totals(it.id).first() == null, scenario.name) }
             assertEquals(LocalDate(2027, 2, 3), world.clock.today.value)
             assertEquals(world.clock.now(), world.clock.at(LocalDateTime(2027, 2, 3, 10, 0)))
 
@@ -309,5 +325,11 @@ class FakeWorldTest {
         assertEquals(units(50), assertIs<Transfer>(feed[0]).source.amount)
         assertEquals("Groceries", assertIs<Operation>(feed[1]).category.name)
         assertTrue(feed.take(2).all { it.pending })
+    }
+
+    @Test
+    fun `a list not fetched is not an empty one`() = runTest {
+        assertNull(FakeWorld(Scenario.UNLISTED).ledger.workspaceList().first())
+        assertEquals(emptyList(), FakeWorld(Scenario.NO_WORKSPACES).ledger.workspaceList().first())
     }
 }
