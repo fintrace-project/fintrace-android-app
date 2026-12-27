@@ -17,6 +17,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import java.io.IOException
@@ -225,6 +226,23 @@ class CorePullTest {
         core.instead = { _, _ -> throw CancellationException("stop") }
 
         assertFailsWith<CancellationException> { phone.pass() }
+    }
+
+    private fun list() = runBlocking { phone.ledger.workspaceList().first() }
+
+    @Test
+    fun `an empty list is told apart from one never fetched, also after a restart`() {
+        core.workspaces.clear()
+        core.instead = { index, _ -> if (index == 1) throw IOException("no network") else null }
+        phone.pass()
+        assertNull(list())
+
+        core.instead = null
+        phone.pass()
+
+        assertEquals(emptyList(), list())
+        val again = LocalStore(phone.files, phone.session, phone.scope)
+        assertEquals(emptyList(), runBlocking { LocalLedger(again, phone.clock).workspaceList().first() })
     }
 
     @Test

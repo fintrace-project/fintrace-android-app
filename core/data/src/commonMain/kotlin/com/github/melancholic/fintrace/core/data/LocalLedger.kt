@@ -44,6 +44,11 @@ internal class LocalLedger(
 ) : Ledger {
     override fun workspaces(): Flow<List<Workspace>> = store.watch(emptyList()) { allWorkspaces() }
 
+    override fun workspaceList(): Flow<List<Workspace>?> = store.watch<List<Workspace>?>(null) {
+        // A file of an earlier version has workspaces and no mark.
+        allWorkspaces().takeIf { it.isNotEmpty() || cachedAnswerQueries.latest(NO_WORKSPACE, LIST_FETCHED).executeAsOneOrNull() != null }
+    }
+
     override fun openWorkspace(): Flow<Workspace?> = store.watch<Workspace?>(null) {
         val open = ownerQueries.read().executeAsOneOrNull()?.open_workspace_id
         allWorkspaces().firstOrNull { it.id.value == open }

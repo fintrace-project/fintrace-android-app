@@ -11,6 +11,7 @@ import com.github.melancholic.fintrace.core.api.contract.client.infrastructure.H
 import com.github.melancholic.fintrace.core.api.listedWorkspaces
 import com.github.melancholic.fintrace.core.data.db.Account_row
 import com.github.melancholic.fintrace.core.data.db.Anchor_row
+import com.github.melancholic.fintrace.core.data.db.Cached_answer
 import com.github.melancholic.fintrace.core.data.db.Category_row
 import com.github.melancholic.fintrace.core.data.db.Entry_row
 import com.github.melancholic.fintrace.core.data.db.LocalDatabase
@@ -400,6 +401,10 @@ internal class CorePull(
             }
         }
         (known - listed.map { it.id }.toSet()).forEach { leave(it) }
+        // Unless all of it was unreadable: then "none" must not be said.
+        if (listed.isEmpty() || listed.any { it is ListedWorkspace.Readable }) {
+            cachedAnswerQueries.insertRow(Cached_answer(NO_WORKSPACE, LIST_FETCHED, "", now()))
+        }
     }
 
     // Off Core's list: kept only while it has writes to settle.
