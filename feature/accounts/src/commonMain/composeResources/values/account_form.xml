@@ -5,6 +5,8 @@
     <string name="account_currency">Currency</string>
     <string name="account_currency_value">%1$s · %2$s</string>
     <string name="account_currency_fixed">The currency is fixed once the account exists.</string>
+    <string name="account_currency_held">The currency stays as it was. For another one, discard this and add the account again.</string>
+    <string name="account_currency_moves">Entries already made for this account keep their numbers in the new currency.</string>
     <string name="account_currency_search">Search</string>
     <string name="account_currency_used">Used here</string>
     <string name="account_currency_all">All</string>
