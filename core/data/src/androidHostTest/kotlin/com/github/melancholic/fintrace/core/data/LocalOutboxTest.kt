@@ -526,4 +526,183 @@ class LocalOutboxTest {
 
         assertEquals(content(30), shown?.run { OperationContent(account.id, category.id, kind, amount, at, comment) })
     }
+
+    private fun refusedForAnArchivedAccount(vararg writes: Write) {
+        submit(*writes)
+        mark(1, "REFUSED", """{"code":"ACCOUNT_ARCHIVED"}""")
+    }
+
+    private val restore = Write.RestoreAccount(AccountId("card"))
+
+    @Test
+    fun `a balance sent again goes behind the restore of its account`() {
+        refusedForAnArchivedAccount(record("b2"))
+        submit(restore)
+
+        runBlocking { outbox.resend(WriteId(1)) }
+
+        assertEquals(listOf<Write>(restore, record("b2")), queued())
+    }
+
+    @Test
+    fun `an entry sent again goes behind the restore of its account`() {
+        refusedForAnArchivedAccount(create("o9", 30))
+        submit(restore)
+
+        runBlocking { outbox.resend(WriteId(1)) }
+
+        assertEquals(listOf<Write>(restore, create("o9", 30)), queued())
+    }
+
+    // Core takes a balance after the newest alone, and deletes the newest alone.
+    @Test
+    fun `a balance that moves keeps its order with the account's other balances`() {
+        val older = Write.DeleteBalance(AnchorId("b1"), AccountId("card"))
+        refusedForAnArchivedAccount(record("b2"))
+        submit(older, record("b3"), record("c1", account = "cash"), restore)
+
+        runBlocking { outbox.resend(WriteId(1)) }
+
+        assertEquals(listOf(older, record("c1", account = "cash"), restore, record("b2"), record("b3")), queued())
+    }
+
+    private fun recordAt(id: String, at: String) = Write.RecordBalance(AnchorId(id), AccountId("card"), Amount(7), OccurredAt.parse(at))
+
+    private val archive = Write.ArchiveAccount(AccountId("card"))
+
+    private fun refusedThen(refused: Write, vararg later: Write) {
+        submit(refused)
+        mark(1, "REFUSED", """{"code":"INTERNAL"}""")
+        submit(*later)
+    }
+
+    private fun resend() = runBlocking { outbox.resend(WriteId(1)) }
+
+    @Test
+    fun `a balance sent again stays before the archive made after it`() {
+        refusedThen(record("b2"), record("b3"), archive)
+
+        resend()
+
+        assertEquals(listOf(record("b2"), record("b3"), archive), queued())
+    }
+
+    @Test
+    fun `an entry sent again stays before the archive made after it`() {
+        refusedThen(create("o9", 30), category("c9"), archive)
+
+        resend()
+
+        assertEquals(listOf(create("o9", 30), category("c9"), archive), queued())
+    }
+
+    @Test
+    fun `with a restore and an archive queued the write goes between them`() {
+        refusedThen(create("o9", 30), restore, archive)
+
+        resend()
+
+        assertEquals(listOf(restore, create("o9", 30), archive), queued())
+    }
+
+    @Test
+    fun `a write that needs nothing made after it keeps its place`() {
+        refusedThen(create("o9", 30), category("c9"), account("a9"))
+
+        resend()
+
+        assertEquals(listOf(create("o9", 30), category("c9"), account("a9")), queued())
+    }
+
+    @Test
+    fun `what is being sent is not moved, the write goes behind it`() {
+        refusedThen(create("o9", 30), restore)
+        mark(2, "ATTEMPTED")
+
+        resend()
+
+        assertEquals(listOf(restore, create("o9", 30)), queued())
+        assertEquals(listOf("ATTEMPTED", "WAITING"), rows().map { it.state })
+    }
+
+    @Test
+    fun `where the order would move what is being sent, the write stays`() {
+        val early = recordAt("b2", "2027-02-02T10:00:00+02:00")
+        refusedThen(early, recordAt("b3", "2027-02-03T07:00:00+02:00"))
+        mark(2, "ATTEMPTED")
+
+        resend()
+
+        assertEquals(early, queued().first())
+    }
+
+    private val early = recordAt("b2", "2027-02-02T10:00:00+02:00")
+    private val between = recordAt("b3", "2027-02-03T07:00:00+02:00")
+    private val late = recordAt("b2", "2027-02-03T08:00:00+02:00")
+
+    @Test
+    fun `a balance corrected to a later time goes behind one dated before it`() {
+        refusedThen(early, between)
+
+        runBlocking { outbox.correct(WriteId(1), late) }
+
+        assertEquals(listOf<Write>(between, late), queued())
+    }
+
+    @Test
+    fun `balances go by their time, between the restore and the archive of their account`() {
+        val other = record("c1", account = "cash")
+        refusedThen(early, between, other, restore, archive)
+
+        runBlocking { outbox.correct(WriteId(1), late) }
+
+        assertEquals(listOf(other, restore, between, late, archive), queued())
+    }
+
+    // Core takes no balance older than the newest, and deletes the newest alone.
+    private val gone = Write.DeleteBalance(AnchorId("b1"), AccountId("card"))
+
+    @Test
+    fun `a balance sent again goes behind the deletion of the newer one`() {
+        val older = recordAt("b2", "2027-02-01T08:00:00+02:00")
+        refusedThen(older, gone)
+
+        resend()
+
+        assertEquals(listOf<Write>(gone, older), queued())
+    }
+
+    @Test
+    fun `a balance corrected to a later time goes behind a deletion too`() {
+        refusedThen(early, gone)
+
+        runBlocking { outbox.correct(WriteId(1), late) }
+
+        assertEquals(listOf<Write>(gone, late), queued())
+    }
+
+    @Test
+    fun `a balance goes behind a deletion being sent, which stays as it is`() {
+        refusedThen(early, gone)
+        mark(2, "ATTEMPTED")
+
+        resend()
+
+        assertEquals(listOf<Write>(gone, early), queued())
+        assertEquals(listOf("ATTEMPTED", "WAITING"), rows().map { it.state })
+    }
+
+    @Test
+    fun `two refused balances sent again newest first keep their order`() {
+        submit(record("b2"), record("b3"))
+        refuse(1, 2)
+        submit(restore)
+
+        runBlocking {
+            outbox.resend(WriteId(2))
+            outbox.resend(WriteId(1))
+        }
+
+        assertEquals(listOf(restore, record("b2"), record("b3")), queued())
+    }
 }
