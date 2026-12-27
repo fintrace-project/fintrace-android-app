@@ -111,7 +111,7 @@ fun AmountField(
                         }
                     },
                 )
-                Text(currencySymbol(currency), color = soft, style = MaterialTheme.typography.headlineSmall)
+                if (currency.isNotEmpty()) Text(currencySymbol(currency), color = soft, style = MaterialTheme.typography.headlineSmall)
             }
         }
     }

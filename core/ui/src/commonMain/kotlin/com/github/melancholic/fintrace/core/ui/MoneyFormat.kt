@@ -1,7 +1,9 @@
 package com.github.melancholic.fintrace.core.ui
 
 import com.github.melancholic.fintrace.core.domain.Amount
+import com.github.melancholic.fintrace.core.domain.AmountText
 import com.github.melancholic.fintrace.core.domain.Money
+import kotlin.math.abs
 
 enum class MoneySign {
     // The amount's: a minus below zero.
@@ -15,8 +17,14 @@ enum class MoneySign {
     MINUS,
 }
 
-fun formatMoney(money: Money, sign: MoneySign = MoneySign.OWN): String =
-    signOf(money.amount, sign) + formatMagnitude(money.amount, money.currency)
+fun formatMoney(money: Money, sign: MoneySign = MoneySign.OWN): String = signOf(money.amount, sign) +
+    if (money.currency.isEmpty()) plain(money.amount) else formatMagnitude(money.amount, money.currency)
+
+// For a sum inside a sentence: a word joiner keeps the minus on the figure's line.
+fun formatMoneyInText(money: Money, sign: MoneySign = MoneySign.OWN): String = formatMoney(money, sign).replace("−", "−\u2060")
+
+// Of a currency the phone does not know: the number alone.
+private fun plain(amount: Amount) = AmountText.of(Amount(abs(amount.tenThousandths))).text.replace('.', decimalSeparator())
 
 internal fun signOf(amount: Amount, sign: MoneySign): String = when (sign) {
     MoneySign.PLUS -> "+"
