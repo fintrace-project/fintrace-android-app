@@ -63,6 +63,8 @@ class FakeWorld(
     val ledger: Ledger = object : Ledger {
         override fun workspaces() = books.map { all -> all.map { it.workspace } }
 
+        override fun workspaceList() = workspaces()
+
         override fun openWorkspace() = combine(open, books) { id, all -> all.of(id)?.workspace }
 
         override suspend fun open(id: WorkspaceId) {

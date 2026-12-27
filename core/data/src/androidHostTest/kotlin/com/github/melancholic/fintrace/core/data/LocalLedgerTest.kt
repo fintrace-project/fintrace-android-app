@@ -95,6 +95,7 @@ class LocalLedgerTest {
         val ids = ledger.workspaces().first().map { it.id.value }
 
         assertEquals(listOf("w4", "w3", "w1", "w2", "w5"), ids)
+        assertEquals(ids, ledger.workspaceList().first()?.map { it.id.value })
     }
 
     @Test

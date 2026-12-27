@@ -8,3 +8,7 @@ internal val byRecentUse: Comparator<Workspace> = compareByDescending<Workspace,
 
 // `touched_at` is as Core sent it, offset included: as text it does not sort by time.
 private fun Workspace.touched(): Instant? = touched_at?.let(Instant::parseOrNull)
+
+// Kept in `cached_answer` under no workspace once Core's list was saved.
+internal const val NO_WORKSPACE = ""
+internal const val LIST_FETCHED = "workspaces"
