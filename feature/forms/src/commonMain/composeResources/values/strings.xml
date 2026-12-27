@@ -43,4 +43,15 @@
     <string name="entry_read_only_workspace">This workspace is read only.</string>
     <string name="entry_read_only_account">%1$s is archived, so its entries are read only.</string>
     <string name="entry_no_account">Add an account first.</string>
+    <string name="balance_title">Record balance</string>
+    <string name="balance_amount">Balance</string>
+    <string name="balance_text">What you counted, or what the bank says. If the entries say something else, the difference is kept and shown.</string>
+    <string name="balance_record">Record balance</string>
+    <string name="balance_time_on_record">When you press Record</string>
+    <string name="balance_date_hint">A balance is what you counted, so it cannot be on a later day.</string>
+    <string name="balance_date_hint_last">The last one of %1$s is from %2$s, %3$s; an earlier one is not accepted.</string>
+    <string name="balance_before_last">The last one of %1$s is from %2$s, %3$s: pick that time or a later one.</string>
+    <string name="balance_later">That time has not come yet.</string>
+    <string name="balance_account_gone">This account is not here any more.</string>
+    <string name="balance_account_archived">%1$s is archived, so it takes nothing new.</string>
 </resources>

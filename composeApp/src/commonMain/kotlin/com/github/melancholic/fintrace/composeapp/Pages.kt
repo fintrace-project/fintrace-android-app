@@ -36,6 +36,7 @@ import com.github.melancholic.fintrace.feature.accounts.AccountFormScreen
 import com.github.melancholic.fintrace.feature.accounts.AccountScreen
 import com.github.melancholic.fintrace.feature.accounts.AccountsScreen
 import com.github.melancholic.fintrace.feature.feed.FeedScreen
+import com.github.melancholic.fintrace.feature.forms.BalanceScreen
 import com.github.melancholic.fintrace.feature.forms.EntryMode
 import com.github.melancholic.fintrace.feature.forms.EntryRequest
 import com.github.melancholic.fintrace.feature.forms.EntryScreen
@@ -105,9 +106,18 @@ internal fun Pages(
         }
 
         entryForm(navigation)
-        composable<BalanceFormRoute> { Placeholder(Res.string.page_balance_form, back) }
         accountForm(navigation)
         categoryForm(navigation)
+        composable<BalanceFormRoute> { entry ->
+            val route = entry.toRoute<BalanceFormRoute>()
+            val close: () -> Unit = { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() }
+            // Correcting a refused one comes with the refused writes.
+            if (route.refused != null) {
+                Placeholder(Res.string.page_balance_form, close)
+            } else {
+                BalanceScreen(AccountId(route.accountId), close)
+            }
+        }
         categories(navigation, back)
         composable<RefusedRoute> { Placeholder(Res.string.page_refused, back) }
         composable<SettingsRoute> {
@@ -133,8 +143,8 @@ private fun NavGraphBuilder.account(navigation: NavController, back: () -> Unit)
             AccountId(account),
             AccountActions(
                 back = back,
-                recordBalance = { navigation.navigate(BalanceFormRoute(account)) },
                 edit = { navigation.openForm(AccountFormRoute(FormMode.EDIT, account)) },
+                recordBalance = { navigation.openForm(BalanceFormRoute(account)) },
                 entry = { navigation.openForm(editing(it, account)) },
                 // Booked as any operation: the route carries no amount.
                 book = { navigation.openForm(EntryFormRoute(accountId = account)) },

@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runEmptyComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
@@ -342,6 +343,19 @@ class ScreensTest {
 
         lacks("Edit account")
         shows("Record balance")
+    }
+
+    @Test
+    fun `a balance is recorded from its account's page`() = app(Scenario.ORDINARY) {
+        shows("Latest")
+        open("Cash")
+        open("Record balance")
+        shows("Now")
+
+        onNodeWithContentDescription("Balance").performTextInput("135")
+        onNode(hasText("Record balance") and hasClickAction()).performClick()
+
+        shows("1 pending")
     }
 
     private fun category(parentArchived: Boolean = false) = CategoryFormState.Form(

@@ -1,7 +1,9 @@
 package com.github.melancholic.fintrace.core.fakes
 
+import com.github.melancholic.fintrace.core.domain.Account
 import com.github.melancholic.fintrace.core.domain.AccountId
 import com.github.melancholic.fintrace.core.domain.Amount
+import com.github.melancholic.fintrace.core.domain.Balance
 import com.github.melancholic.fintrace.core.domain.CategoryRef
 import com.github.melancholic.fintrace.core.domain.CategoryTree
 import com.github.melancholic.fintrace.core.domain.Connection
@@ -223,12 +225,32 @@ private fun page(items: List<FeedItem>, limit: Int) = FeedPage(items.take(limit)
 
 // A new operation or transfer goes on top, whatever its date; one naming what is not here is not shown.
 private fun Book.with(write: Write): Book {
+    when (write) {
+        is Write.RecordBalance -> return recorded(write)
+        is Write.DeleteBalance -> return copy(balances = balances.filterNot { it.id == write.id })
+        else -> Unit
+    }
     val item = when (write) {
         is Write.CreateOperation -> operationOf(write)
         is Write.CreateTransfer -> transferOf(write)
         else -> null
     }
-    return if (item == null) this else copy(entries = listOf(item) + entries)
+    if (item == null) return this
+    // The figure stays: the fake only marks it as waiting.
+    return item.accounts.distinct().fold(copy(entries = listOf(item) + entries)) { book, ref ->
+        book.changed(ref.id) { it.copy(balance = it.balance.copy(estimated = true, waiting = it.balance.waiting + 1)) }
+    }
+}
+
+private fun Book.changed(id: AccountId, change: (Account) -> Account) =
+    copy(accounts = accounts.map { if (it.id == id) change(it) else it })
+
+private fun Book.recorded(write: Write.RecordBalance): Book {
+    val account = refOf(write.accountId) ?: return this
+    val balance = RecordedBalance(write.id, account, write.value, difference = null, write.at, deletable = true, pending = true)
+    val others = balances.map { if (it.account.id == account.id) it.copy(deletable = false) else it }
+    return copy(balances = (listOf(balance) + others).sortedByDescending { it.at.epochMicros })
+        .changed(account.id) { it.copy(balance = Balance(write.value, estimated = true, it.balance.waiting + 1)) }
 }
 
 private fun Book.operationOf(write: Write.CreateOperation): Operation? {

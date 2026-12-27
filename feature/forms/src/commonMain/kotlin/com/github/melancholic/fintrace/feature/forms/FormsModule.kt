@@ -1,5 +1,6 @@
 package com.github.melancholic.fintrace.feature.forms
 
+import com.github.melancholic.fintrace.core.domain.AccountId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,5 +18,8 @@ val formsModule: Module = module {
     single { FormsScope(CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
     viewModel { params ->
         EntryViewModel(params.get(), get(), get(), get(), get(), get<FormsScope>().scope)
+    }
+    viewModel { params ->
+        BalanceViewModel(AccountId(params.get()), get(), get(), get(), get(), get<FormsScope>().scope)
     }
 }

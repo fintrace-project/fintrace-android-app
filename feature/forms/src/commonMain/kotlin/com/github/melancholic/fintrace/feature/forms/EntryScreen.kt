@@ -62,6 +62,7 @@ import com.github.melancholic.fintrace.core.ui.DateSheet
 import com.github.melancholic.fintrace.core.ui.EntityIcon
 import com.github.melancholic.fintrace.core.ui.FigureRow
 import com.github.melancholic.fintrace.core.ui.FintraceIcons
+import com.github.melancholic.fintrace.core.ui.FormMessage
 import com.github.melancholic.fintrace.core.ui.FormScaffold
 import com.github.melancholic.fintrace.core.ui.Pill
 import com.github.melancholic.fintrace.core.ui.dayHeading
@@ -186,28 +187,18 @@ fun EntryContent(state: EntryState, actions: EntryActions) {
     }
     FormScaffold(actions.close, header = {}) {
         when (state) {
-            EntryState.Loading -> Message(stringResource(Res.string.entry_loading))
-            EntryState.Gone -> Message(stringResource(Res.string.entry_gone))
-            EntryState.Closed.Workspace -> Message(stringResource(Res.string.entry_read_only_workspace))
-            is EntryState.Closed.ArchivedAccount -> Message(stringResource(Res.string.entry_read_only_account, state.name))
-            EntryState.Closed.NoAccount -> Message(stringResource(Res.string.entry_no_account))
+            EntryState.Loading -> FormMessage(stringResource(Res.string.entry_loading))
+            EntryState.Gone -> FormMessage(stringResource(Res.string.entry_gone))
+            EntryState.Closed.Workspace -> FormMessage(stringResource(Res.string.entry_read_only_workspace))
+            is EntryState.Closed.ArchivedAccount -> FormMessage(stringResource(Res.string.entry_read_only_account, state.name))
+            EntryState.Closed.NoAccount -> FormMessage(stringResource(Res.string.entry_no_account))
             is EntryState.Form -> Unit
         }
     }
 }
 
-// Not EmptyState: inside a scrolling form there is no height to fill.
 @Composable
-private fun Message(text: String) {
-    Text(
-        text,
-        Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 8.dp),
-        style = MaterialTheme.typography.titleMedium,
-    )
-}
-
-@Composable
-private fun Failure() {
+internal fun Failure() {
     Text(
         stringResource(Res.string.entry_not_saved),
         Modifier.fillMaxWidth().padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
