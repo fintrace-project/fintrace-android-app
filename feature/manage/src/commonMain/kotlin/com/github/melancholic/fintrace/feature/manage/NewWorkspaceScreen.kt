@@ -1,5 +1,6 @@
 package com.github.melancholic.fintrace.feature.manage
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,8 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
@@ -50,6 +51,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
@@ -106,8 +108,6 @@ import com.github.melancholic.fintrace.feature.manage.resources.new_back
 import com.github.melancholic.fintrace.feature.manage.resources.new_close
 import com.github.melancholic.fintrace.feature.manage.resources.new_create
 import com.github.melancholic.fintrace.feature.manage.resources.new_create_now
-import com.github.melancholic.fintrace.feature.manage.resources.new_create_now_edited
-import com.github.melancholic.fintrace.feature.manage.resources.new_create_now_text
 import com.github.melancholic.fintrace.feature.manage.resources.new_creating
 import com.github.melancholic.fintrace.feature.manage.resources.new_currency_note
 import com.github.melancholic.fintrace.feature.manage.resources.new_currency_refused
@@ -122,6 +122,7 @@ import com.github.melancholic.fintrace.feature.manage.resources.new_failed_no_an
 import com.github.melancholic.fintrace.feature.manage.resources.new_failed_no_answer_one
 import com.github.melancholic.fintrace.feature.manage.resources.new_failed_refused
 import com.github.melancholic.fintrace.feature.manage.resources.new_failed_title
+import com.github.melancholic.fintrace.feature.manage.resources.new_how
 import com.github.melancholic.fintrace.feature.manage.resources.new_income_title
 import com.github.melancholic.fintrace.feature.manage.resources.new_leave
 import com.github.melancholic.fintrace.feature.manage.resources.new_leave_text
@@ -142,6 +143,10 @@ import com.github.melancholic.fintrace.feature.manage.resources.new_remove
 import com.github.melancholic.fintrace.feature.manage.resources.new_remove_named
 import com.github.melancholic.fintrace.feature.manage.resources.new_retry
 import com.github.melancholic.fintrace.feature.manage.resources.new_skip
+import com.github.melancholic.fintrace.feature.manage.resources.new_start_empty
+import com.github.melancholic.fintrace.feature.manage.resources.new_start_empty_text
+import com.github.melancholic.fintrace.feature.manage.resources.new_start_import
+import com.github.melancholic.fintrace.feature.manage.resources.new_start_import_text
 import com.github.melancholic.fintrace.feature.manage.resources.new_step
 import com.github.melancholic.fintrace.feature.manage.resources.new_title
 import com.github.melancholic.fintrace.feature.manage.resources.new_unknown
@@ -174,10 +179,15 @@ class NewWorkspaceActions(
     val saveEditor: () -> Unit = {},
     val closeEditor: () -> Unit = {},
     val removeEdited: () -> Unit = {},
+    val history: (Boolean) -> Unit = {},
 )
 
 @Composable
-fun NewWorkspaceScreen(onClose: () -> Unit, onSignIn: () -> Unit) {
+fun NewWorkspaceScreen(
+    onClose: () -> Unit,
+    onSignIn: () -> Unit,
+    onRefused: () -> Unit,
+) {
     val model = koinViewModel<NewWorkspaceViewModel>()
     val state by model.state.collectAsStateWithLifecycle()
     val done by model.done.collectAsStateWithLifecycle()
@@ -226,8 +236,17 @@ fun NewWorkspaceScreen(onClose: () -> Unit, onSignIn: () -> Unit) {
             saveEditor = model::saveEditor,
             closeEditor = model::closeEditor,
             removeEdited = model::removeEdited,
+            history = model::history,
         ),
-    )
+    ) { import ->
+        ImportFlow(
+            ImportOrigin.New(import.name, import.currency),
+            onClose = model::leave,
+            onSignIn = onSignIn,
+            onRefused = onRefused,
+            back = { model.back() },
+        )
+    }
 }
 
 // The starting tree and accounts in the app's words, with keys of their own each time they are asked for.
@@ -251,8 +270,12 @@ internal fun newDefaults(): () -> NewDefaults {
 }
 
 @Composable
-fun NewWorkspaceContent(state: NewWorkspaceState, actions: NewWorkspaceActions) {
-    if (state !is NewWorkspaceState.Editing) {
+fun NewWorkspaceContent(
+    state: NewWorkspaceState,
+    actions: NewWorkspaceActions,
+    importPage: @Composable (NewWorkspaceState.Import) -> Unit = {},
+) {
+    if (state !is NewWorkspaceState.Editing && state !is NewWorkspaceState.Import) {
         NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), onBackCompleted = actions.leave)
     }
     when (state) {
@@ -274,6 +297,8 @@ fun NewWorkspaceContent(state: NewWorkspaceState, actions: NewWorkspaceActions) 
         is NewWorkspaceState.Failed -> FailedPage(state, actions)
 
         is NewWorkspaceState.Editing -> Editing(state, actions)
+
+        is NewWorkspaceState.Import -> importPage(state)
     }
 }
 
@@ -396,17 +421,40 @@ private fun Step(
     val focus = LocalFocusManager.current
     FormScaffold(
         onClose,
-        header = { StepHeader(state.step) },
+        header = {
+            val title = when (state.step) {
+                NewStep.NAME -> Res.string.new_title
+                NewStep.EXPENSE -> Res.string.new_expense_title
+                NewStep.INCOME -> Res.string.new_income_title
+                NewStep.ACCOUNTS -> Res.string.new_accounts_title
+            }
+            val steps = if (state.step == NewStep.NAME && state.history) 2 else NewStep.entries.size
+            StepHeader(stringResource(title), state.step.ordinal + 1, steps)
+        },
         footer = {
             if (state.step == NewStep.NAME) {
-                ActionButton(
-                    stringResource(Res.string.new_next),
-                    {
-                        focus.clearFocus()
-                        actions.next(state.step)
-                    },
-                    Modifier.fillMaxWidth(),
-                )
+                SharedButtons { share ->
+                    if (!state.history && state.canCreateNow) {
+                        ActionButton(
+                            stringResource(Res.string.new_create_now),
+                            {
+                                focus.clearFocus()
+                                actions.create()
+                            },
+                            share(1f),
+                            main = false,
+                            enabled = !state.offline,
+                        )
+                    }
+                    ActionButton(
+                        stringResource(Res.string.new_next),
+                        {
+                            focus.clearFocus()
+                            actions.next(state.step)
+                        },
+                        share(1f),
+                    )
+                }
             } else {
                 val ready = !last || !state.offline
                 // "Create workspace" does not fit beside the other two: it has a line of its own.
@@ -466,26 +514,21 @@ private fun Step(
 }
 
 @Composable
-private fun StepHeader(step: NewStep) {
+internal fun StepHeader(
+    title: String,
+    at: Int,
+    of: Int,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        FormTitle(
-            stringResource(
-                when (step) {
-                    NewStep.NAME -> Res.string.new_title
-                    NewStep.EXPENSE -> Res.string.new_expense_title
-                    NewStep.INCOME -> Res.string.new_income_title
-                    NewStep.ACCOUNTS -> Res.string.new_accounts_title
-                },
-            ),
-        )
+        FormTitle(title)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            NewStep.entries.forEach {
-                val colour = if (it <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+            repeat(of) {
+                val colour = if (it < at) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                 Box(Modifier.weight(1f).height(4.dp).background(colour, CircleShape))
             }
         }
         Text(
-            stringResource(Res.string.new_step, step.ordinal + 1, NewStep.entries.size),
+            stringResource(Res.string.new_step, at, of),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -516,7 +559,25 @@ private fun NameStep(state: NewWorkspaceState.Editing, actions: NewWorkspaceActi
         FormNote(stringResource(Res.string.new_unknown))
     }
     if (state.offline) FormNote(stringResource(Res.string.new_offline))
-    if (state.canCreateNow) CreateNow(state, actions)
+    Text(
+        stringResource(Res.string.new_how),
+        Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        StartCard(
+            stringResource(Res.string.new_start_empty),
+            stringResource(Res.string.new_start_empty_text),
+            chosen = !state.history,
+        ) { actions.history(false) }
+        StartCard(
+            stringResource(Res.string.new_start_import),
+            stringResource(Res.string.new_start_import_text),
+            chosen = state.history,
+        ) { actions.history(true) }
+    }
     if (choosing) {
         CurrencySheet(
             used = emptyList(),
@@ -531,37 +592,37 @@ private fun NameStep(state: NewWorkspaceState.Editing, actions: NewWorkspaceActi
 }
 
 @Composable
-private fun CreateNow(state: NewWorkspaceState.Editing, actions: NewWorkspaceActions) {
-    val focus = LocalFocusManager.current
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
+private fun StartCard(
+    title: String,
+    text: String,
+    chosen: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary).takeIf { chosen },
+    ) {
         Row(
             Modifier
-                .clickable(enabled = !state.offline, role = Role.Button) {
-                    focus.clearFocus()
-                    actions.create()
-                }
+                .selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
                 .heightIn(min = 56.dp)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val faint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            Icon(
-                painterResource(FintraceIcons.check),
-                contentDescription = null,
-                tint = if (state.offline) faint else MaterialTheme.colorScheme.primary,
-            )
             Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(Res.string.new_create_now),
-                    color = if (state.offline) faint else MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Text(
-                    stringResource(if (state.seeded) Res.string.new_create_now_text else Res.string.new_create_now_edited),
-                    color = if (state.offline) faint else MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                Text(title, style = MaterialTheme.typography.labelLarge)
+                Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            Box(Modifier.size(20.dp)) {
+                if (chosen) {
+                    Icon(
+                        painterResource(FintraceIcons.check),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
     }
@@ -578,12 +639,9 @@ private fun NameField(
     // Only the suggestion is there to be typed over.
     val field = rememberTextFieldState(state.content.name, TextRange(if (state.suggested) 0 else end, end))
     LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect(actions.name) }
-    val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     // After the tap has put its cursor: the suggestion goes with the first key.
     LaunchedEffect(focused) { if (focused && state.suggested) field.edit { selection = TextRange(0, length) } }
-    // With "Create it now" below, a keyboard would cover it.
-    if (!state.canCreateNow) LaunchedEffect(Unit) { focus.requestFocus() }
     val label = stringResource(Res.string.new_name)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
@@ -596,8 +654,7 @@ private fun NameField(
                 )
                 BasicTextField(
                     field,
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRequester(focus)
-                        .onFocusChanged { focused = it.isFocused }
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).onFocusChanged { focused = it.isFocused }
                         .semantics { contentDescription = label },
                     textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),

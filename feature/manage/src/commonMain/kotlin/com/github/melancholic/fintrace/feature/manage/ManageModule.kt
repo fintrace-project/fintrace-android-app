@@ -17,7 +17,8 @@ val manageModule: Module = module {
     single { SyncProgress(get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     viewModelOf(::WorkspacesViewModel)
     single { NewDraftHolder() }
-    viewModel { NewWorkspaceViewModel(get(), get(), get(), get(), get()) }
+    viewModel { NewWorkspaceViewModel(get(), get(), get(), get(), get(), get()) }
+    viewModel { ImportViewModel(get(), get(), get(), get(), get(), get()) }
     // Not immediate: a write that closed the page inside the tap would hand a second tap to what is under it.
     single { ManageScope(CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
     viewModel { RefusedViewModel(get(), get(), get(), get<ManageScope>().scope) }

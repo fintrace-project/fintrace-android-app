@@ -37,9 +37,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.melancholic.fintrace.core.domain.CreationState
+import com.github.melancholic.fintrace.core.domain.Import
+import com.github.melancholic.fintrace.core.domain.ImportState
 import com.github.melancholic.fintrace.core.domain.SyncState
 import com.github.melancholic.fintrace.core.domain.Workspace
 import com.github.melancholic.fintrace.core.domain.WorkspaceCreation
+import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.core.ui.ActionButton
 import com.github.melancholic.fintrace.core.ui.EmptyState
 import com.github.melancholic.fintrace.core.ui.FintraceIcons
@@ -48,6 +51,9 @@ import com.github.melancholic.fintrace.core.ui.PageScaffold
 import com.github.melancholic.fintrace.core.ui.StatusStrip
 import com.github.melancholic.fintrace.core.ui.StatusTarget
 import com.github.melancholic.fintrace.feature.manage.resources.Res
+import com.github.melancholic.fintrace.feature.manage.resources.import_notice_checking
+import com.github.melancholic.fintrace.feature.manage.resources.import_notice_done
+import com.github.melancholic.fintrace.feature.manage.resources.import_notice_unfinished
 import com.github.melancholic.fintrace.feature.manage.resources.list_failed_text
 import com.github.melancholic.fintrace.feature.manage.resources.list_failed_title
 import com.github.melancholic.fintrace.feature.manage.resources.list_offline_text
@@ -80,6 +86,7 @@ class WorkspacesActions(
     val refused: () -> Unit,
     val status: (StatusTarget) -> Unit,
     val add: () -> Unit = {},
+    val importing: (WorkspaceId) -> Unit = {},
 )
 
 @Composable
@@ -88,8 +95,13 @@ fun WorkspacesScreen(actions: WorkspacesActions) {
     val state by model.state.collectAsStateWithLifecycle()
     val sync by model.syncState.collectAsStateWithLifecycle()
     val progress by koinInject<SyncProgress>().shown.collectAsStateWithLifecycle()
-    val unfinished = unfinishedCreation()
-    WorkspacesContent(state, sync, progress, actions, model::open, model::retry, unfinished)
+    val notice = notice()
+    val seen = seenImport()
+    val open: (Workspace) -> Unit = {
+        seen(it.id)
+        model.open(it)
+    }
+    WorkspacesContent(state, sync, progress, actions, open, model::retry, notice)
 }
 
 @Composable
@@ -100,7 +112,7 @@ fun WorkspacesContent(
     actions: WorkspacesActions,
     onOpen: (Workspace) -> Unit,
     onRetry: () -> Unit,
-    unfinished: Boolean = false,
+    notice: Notice? = null,
 ) {
     PageScaffold(
         stringResource(Res.string.workspaces_title),
@@ -111,7 +123,7 @@ fun WorkspacesContent(
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
             StatusStrip(sync, actions.status, progress = progress)
-            if (unfinished) Unfinished(actions.add)
+            if (notice != null) NoticeLine(notice) { notice.workspace?.let(actions.importing) ?: actions.add() }
             when (state) {
                 WorkspacesState.Loading -> Unit
 
@@ -146,20 +158,67 @@ internal fun AddWorkspace(onClick: () -> Unit) {
     }
 }
 
-// A send that failed after its page was left is told of here, and nowhere else.
+enum class NoticeKind { NOT_FINISHED, IMPORT_NOT_FINISHED, IMPORT_DONE, IMPORT_CHECKING }
+
+// [workspace]: whose import page it leads to; null: the wizard.
+data class Notice(
+    val kind: NoticeKind,
+    val workspace: WorkspaceId? = null,
+)
+
+// How a send or an import ended after its page was left is told of here, and nowhere else.
 @Composable
-internal fun unfinishedCreation(): Boolean {
-    val state by koinInject<WorkspaceCreation>().state.collectAsStateWithLifecycle()
-    return state is CreationState.Failed
+internal fun notice(): Notice? {
+    val creation by koinInject<WorkspaceCreation>().state.collectAsStateWithLifecycle()
+    val imported by koinInject<Import>().state.collectAsStateWithLifecycle()
+    val origin = koinInject<NewDraftHolder>().importing
+    if (creation is CreationState.Failed) return Notice(NoticeKind.NOT_FINISHED)
+    return importNotice(imported, origin)
+}
+
+internal fun importNotice(state: ImportState, origin: ImportOrigin?): Notice? {
+    val failed = if (origin is ImportOrigin.Existing) NoticeKind.IMPORT_NOT_FINISHED else NoticeKind.NOT_FINISHED
+    return when (state) {
+        ImportState.Idle, is ImportState.Running -> null
+
+        is ImportState.Done -> Notice(NoticeKind.IMPORT_DONE, state.workspace)
+
+        is ImportState.Refused -> {
+            val watched = state.refusal.code == "IMPORT_NOT_FINISHED"
+            Notice(if (watched) NoticeKind.IMPORT_CHECKING else failed, state.workspace)
+        }
+
+        is ImportState.Stopped -> {
+            val checking = state.why == ImportState.Interruption.UNKNOWN
+            Notice(if (checking) NoticeKind.IMPORT_CHECKING else failed, state.workspace)
+        }
+    }
+}
+
+// Opening the workspace an import filled has seen its end.
+@Composable
+internal fun seenImport(): (WorkspaceId) -> Unit {
+    val imports = koinInject<Import>()
+    return { opened ->
+        val state = imports.state.value
+        if (state is ImportState.Done && state.workspace == opened) imports.dismiss()
+    }
 }
 
 @Composable
-internal fun Unfinished(onClick: () -> Unit) {
+internal fun NoticeLine(notice: Notice, onClick: () -> Unit) {
+    val text = when (notice.kind) {
+        NoticeKind.NOT_FINISHED -> Res.string.new_unfinished
+        NoticeKind.IMPORT_NOT_FINISHED -> Res.string.import_notice_unfinished
+        NoticeKind.IMPORT_DONE -> Res.string.import_notice_done
+        NoticeKind.IMPORT_CHECKING -> Res.string.import_notice_checking
+    }
+    val failed = notice.kind == NoticeKind.NOT_FINISHED || notice.kind == NoticeKind.IMPORT_NOT_FINISHED
     Text(
-        stringResource(Res.string.new_unfinished),
+        stringResource(text),
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp)
             .wrapContentHeight().padding(horizontal = 16.dp, vertical = 8.dp),
-        color = MaterialTheme.colorScheme.error,
+        color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.bodySmall,
     )
 }

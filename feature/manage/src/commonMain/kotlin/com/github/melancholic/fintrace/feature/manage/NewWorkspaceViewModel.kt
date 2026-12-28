@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.melancholic.fintrace.core.domain.CreationState
+import com.github.melancholic.fintrace.core.domain.Import
+import com.github.melancholic.fintrace.core.domain.ImportState
 import com.github.melancholic.fintrace.core.domain.Ledger
 import com.github.melancholic.fintrace.core.domain.NameProblem
 import com.github.melancholic.fintrace.core.domain.Refusal
@@ -50,6 +52,7 @@ class NewDefaults(
 // What outlives the page while a draft is on its way, so that a refusal brings it all back.
 class NewDraftHolder {
     internal var sent: Wizard? = null
+    internal var importing: ImportOrigin? = null
 }
 
 enum class EditorProblem { REQUIRED, TOO_LONG, CHARACTERS, DUPLICATE }
@@ -70,8 +73,14 @@ sealed interface NewWorkspaceState {
         val offline: Boolean,
         val canCreateNow: Boolean, // there is a workspace already
         val edited: Boolean, // differs from what was suggested
-        val seeded: Boolean, // the tree and the accounts are still the starting ones
         val depth: Int, // of the editor: 1 a top category's or an account's
+        val history: Boolean = false,
+    ) : NewWorkspaceState
+
+    // The second page of a start from a history file.
+    data class Import(
+        val name: String,
+        val currency: String,
     ) : NewWorkspaceState
 
     data class Sending(
@@ -100,6 +109,7 @@ class NewWorkspaceViewModel(
     private val creation: WorkspaceCreation,
     private val holder: NewDraftHolder,
     private val saved: SavedStateHandle,
+    private val imports: Import,
     private val time: TimeSource = TimeSource.Monotonic,
 ) : ViewModel() {
     private val wizard = MutableStateFlow<Wizard?>(null)
@@ -128,7 +138,14 @@ class NewWorkspaceViewModel(
         val inFlight = creation.state.value.let {
             it is CreationState.Sending || it is CreationState.Failed
         }
-        var filled = restored ?: holder.sent?.takeIf { inFlight } ?: suggested(defaults)
+        if (imports.state.value is ImportState.Done && restored == null) {
+            imports.dismiss()
+            holder.importing = null
+        }
+        val importing = imports.state.value != ImportState.Idle
+        var filled = restored
+            ?: holder.sent?.takeIf { if (it.onImport) importing else inFlight }
+            ?: suggested(defaults)
         // The process was killed during a send: nothing says what became of it, and it is not sent again unasked.
         if (restored?.sent == true && restored.opening == null && creation.state.value == CreationState.Idle) {
             filled = filled.withNewAccountKeys()
@@ -225,6 +242,7 @@ class NewWorkspaceViewModel(
         tried: Boolean,
     ): NewWorkspaceState {
         val name = wizard.content.name.trim()
+        if (wizard.onImport) return NewWorkspaceState.Import(name, wizard.content.currency)
         if (wizard.opening != null) {
             return NewWorkspaceState.Opening(name, sync.activity == SyncState.Activity.IDLE && sync.stopped != null)
         }
@@ -257,8 +275,8 @@ class NewWorkspaceViewModel(
                     offline = sync.stopped == Stopped.Offline,
                     canCreateNow = hasWorkspaces,
                     edited = wizard.content != wizard.start,
-                    seeded = wizard.content.copy(name = wizard.start.name).withCurrency(wizard.start.currency) == wizard.start,
                     depth = wizard.editors.size,
+                    history = wizard.history,
                 )
             }
         }
@@ -313,6 +331,8 @@ class NewWorkspaceViewModel(
         content { it.withCurrency(code) }
     }
 
+    fun history(chosen: Boolean) = change { it.copy(history = chosen) }
+
     private fun nameAccepted(): Boolean {
         val fine = nameProblem(wizard.value?.content?.name.orEmpty().trim()) == null
         if (!fine) tried.value = true
@@ -324,7 +344,17 @@ class NewWorkspaceViewModel(
         val current = wizard.value ?: return
         if (current.step != from || justArrived()) return
         if (from == NewStep.NAME && !nameAccepted()) return
-        if (from == NewStep.ACCOUNTS) create() else go(NewStep.entries[from.ordinal + 1])
+        when {
+            from == NewStep.NAME && current.history -> toImport()
+            from == NewStep.ACCOUNTS -> create()
+            else -> go(NewStep.entries[from.ordinal + 1])
+        }
+    }
+
+    private fun toImport() {
+        answered()
+        change { it.copy(onImport = true) }
+        holder.sent = wizard.value
     }
 
     fun skip(from: NewStep) {
@@ -342,6 +372,11 @@ class NewWorkspaceViewModel(
         val current = wizard.value ?: return false
         if (current.editors.isNotEmpty()) {
             closeEditor()
+            return true
+        }
+        if (current.onImport) {
+            arrived = time.markNow()
+            change { it.copy(onImport = false) }
             return true
         }
         if (current.step == NewStep.NAME) return false
@@ -384,7 +419,10 @@ class NewWorkspaceViewModel(
 
     // The page is left for good.
     fun leave() {
-        if (creation.state.value !is CreationState.Sending) {
+        // Gone back from the import page and closed: its failure was read there.
+        if (wizard.value?.onImport == false && holder.importing is ImportOrigin.New) imports.dismiss()
+        val importKept = wizard.value?.onImport == true && imports.state.value != ImportState.Idle
+        if (creation.state.value !is CreationState.Sending && !importKept) {
             holder.sent = null
             creation.dismiss()
         }

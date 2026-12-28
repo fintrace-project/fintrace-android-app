@@ -83,6 +83,8 @@ internal data class Wizard(
     val sent: Boolean = false, // Create was pressed and no end of it was seen
     val opening: String? = null, // the workspace made, to be opened
     val unknown: Boolean = false, // a send ended without saying whether the workspace was made
+    val history: Boolean = false, // how to start: from a history file
+    val onImport: Boolean = false, // on the page that takes the file
 )
 
 internal fun <T> List<T>.replacedOrAdded(item: T, key: (T) -> String) =

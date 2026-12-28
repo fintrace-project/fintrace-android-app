@@ -67,7 +67,11 @@ private fun TabTopBar(navigation: NavController) {
         onStatus = { navigation.navigate(routeOf(it)) },
     )
     if (switching) {
-        WorkspacesSheet(onDismiss = { switching = false }, onAdd = { navigation.openForm(NewWorkspaceRoute) })
+        WorkspacesSheet(
+            onDismiss = { switching = false },
+            onAdd = { navigation.openForm(NewWorkspaceRoute) },
+            onImport = { navigation.navigate(ImportRoute(it.value)) },
+        )
     }
 }
 
