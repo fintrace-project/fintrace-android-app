@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.melancholic.fintrace.core.domain.Workspace
+import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.feature.manage.resources.Res
 import com.github.melancholic.fintrace.feature.manage.resources.workspaces_title
 import org.jetbrains.compose.resources.stringResource
@@ -30,10 +31,15 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorkspacesSheet(onDismiss: () -> Unit, onAdd: () -> Unit) {
+fun WorkspacesSheet(
+    onDismiss: () -> Unit,
+    onAdd: () -> Unit,
+    onImport: (WorkspaceId) -> Unit = {},
+) {
     val model = koinViewModel<WorkspacesViewModel>()
     val state by model.state.collectAsStateWithLifecycle()
-    val unfinished = unfinishedCreation()
+    val notice = notice()
+    val seen = seenImport()
     ModalBottomSheet(
         onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -45,10 +51,21 @@ fun WorkspacesSheet(onDismiss: () -> Unit, onAdd: () -> Unit) {
                 CircularProgressIndicator()
             }
 
-            is WorkspacesState.Listed -> WorkspacesSheetContent(listed, unfinished, onAdd = {
-                onDismiss()
-                onAdd()
-            }) { model.open(it, onDismiss) }
+            is WorkspacesState.Listed -> WorkspacesSheetContent(
+                listed,
+                notice,
+                onAdd = {
+                    onDismiss()
+                    onAdd()
+                },
+                onImport = {
+                    onDismiss()
+                    onImport(it)
+                },
+            ) {
+                seen(it.id)
+                model.open(it, onDismiss)
+            }
 
             // Neither is met while a workspace is open.
             is WorkspacesState.Unlisted, WorkspacesState.None -> Unit
@@ -59,8 +76,9 @@ fun WorkspacesSheet(onDismiss: () -> Unit, onAdd: () -> Unit) {
 @Composable
 fun WorkspacesSheetContent(
     state: WorkspacesState.Listed,
-    unfinished: Boolean = false,
+    notice: Notice? = null,
     onAdd: () -> Unit = {},
+    onImport: (WorkspaceId) -> Unit = {},
     onOpen: (Workspace) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
@@ -73,7 +91,7 @@ fun WorkspacesSheetContent(
             AddWorkspace(onAdd)
         }
         HorizontalDivider()
-        if (unfinished) Unfinished(onAdd)
+        if (notice != null) NoticeLine(notice) { notice.workspace?.let(onImport) ?: onAdd() }
         state.live.forEach { row -> WorkspaceRowItem(row, inSheet = true) { onOpen(row.workspace) } }
         if (state.archived.isNotEmpty()) {
             ArchivedHead(Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))

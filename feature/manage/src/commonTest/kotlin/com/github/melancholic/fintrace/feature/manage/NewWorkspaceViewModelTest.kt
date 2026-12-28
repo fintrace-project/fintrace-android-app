@@ -3,6 +3,8 @@ package com.github.melancholic.fintrace.feature.manage
 import androidx.lifecycle.SavedStateHandle
 import com.github.melancholic.fintrace.core.domain.Amount
 import com.github.melancholic.fintrace.core.domain.CreationState
+import com.github.melancholic.fintrace.core.domain.Import
+import com.github.melancholic.fintrace.core.domain.ImportState
 import com.github.melancholic.fintrace.core.domain.Ledger
 import com.github.melancholic.fintrace.core.domain.Refusal
 import com.github.melancholic.fintrace.core.domain.Stopped
@@ -89,7 +91,8 @@ class NewWorkspaceViewModelTest {
         sync: Sync = world.sync,
         ledger: Ledger = world.ledger,
         time: TimeSource = Unhurried,
-    ) = NewWorkspaceViewModel(ledger, sync, creation, holder, saved, time).apply { start(defaults()) }
+        imports: Import = world.imports,
+    ) = NewWorkspaceViewModel(ledger, sync, creation, holder, saved, imports, time).apply { start(defaults()) }
 
     private fun NewWorkspaceViewModel.next() = next(editing().step)
 
@@ -482,7 +485,6 @@ class NewWorkspaceViewModelTest {
         creation.state.value = CreationState.Failed(null, emptyList(), Refusal("VALIDATION_FAILED", emptySet(), null))
         model.name("Trips")
 
-        assertFalse(model.editing().seeded)
         model.create()
 
         assertEquals(emptyList(), creation.drafts.last().accounts)
@@ -644,5 +646,38 @@ class NewWorkspaceViewModelTest {
         model.skip()
 
         assertEquals(emptyList(), creation.drafts)
+    }
+
+    @Test
+    fun `Import history makes it two steps, and Back returns with the choice kept`() = runTest {
+        val world = FakeWorld(Scenario.EMPTY)
+        val model = viewModel(world)
+
+        model.history(true)
+        model.next(NewStep.NAME)
+
+        assertEquals("My finances", assertIs<NewWorkspaceState.Import>(model.state.value).name)
+        assertTrue(model.back())
+        assertTrue(model.editing().history)
+        assertEquals(emptyList(), world.startedImports.value)
+    }
+
+    @Test
+    fun `after an import that never arrived is left, a new workspace starts afresh`() = runTest {
+        val world = FakeWorld(Scenario.EMPTY)
+        val imports = HeldImport()
+        val model = viewModel(world, imports = imports)
+        model.history(true)
+        model.next(NewStep.NAME)
+        val page = ImportViewModel(world.ledger, world.sync, imports, world.outbox, holder, SavedStateHandle())
+        page.show(ImportOrigin.New("My finances", "EUR"))
+        page.choose(Picked())
+        page.import()
+        imports.state.value = ImportState.Refused(null, Refusal("IMPORT_NEVER_ARRIVED", emptySet(), null))
+
+        page.close()
+
+        assertEquals(ImportState.Idle, imports.state.value)
+        assertFalse(viewModel(world, imports = imports).editing().history)
     }
 }

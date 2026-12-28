@@ -21,7 +21,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.toRoute
 import com.github.melancholic.fintrace.composeapp.resources.Res
-import com.github.melancholic.fintrace.composeapp.resources.page_import
 import com.github.melancholic.fintrace.composeapp.resources.page_not_built
 import com.github.melancholic.fintrace.composeapp.resources.page_settings
 import com.github.melancholic.fintrace.composeapp.resources.tab_operations
@@ -32,6 +31,7 @@ import com.github.melancholic.fintrace.core.domain.FeedItem
 import com.github.melancholic.fintrace.core.domain.Operation
 import com.github.melancholic.fintrace.core.domain.RecordedBalance
 import com.github.melancholic.fintrace.core.domain.Transfer
+import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.core.domain.newId
 import com.github.melancholic.fintrace.core.ui.PageScaffold
 import com.github.melancholic.fintrace.core.ui.StatusTarget
@@ -50,6 +50,7 @@ import com.github.melancholic.fintrace.feature.manage.CategoriesActions
 import com.github.melancholic.fintrace.feature.manage.CategoriesScreen
 import com.github.melancholic.fintrace.feature.manage.CategoryFormScreen
 import com.github.melancholic.fintrace.feature.manage.CategoryRequest
+import com.github.melancholic.fintrace.feature.manage.ImportScreen
 import com.github.melancholic.fintrace.feature.manage.NewWorkspaceScreen
 import com.github.melancholic.fintrace.feature.manage.RefusedActions
 import com.github.melancholic.fintrace.feature.manage.RefusedEdit
@@ -94,6 +95,7 @@ internal fun Pages(
                     refused = { navigation.navigate(RefusedRoute) },
                     status = { navigation.navigate(routeOf(it)) },
                     add = { navigation.openForm(NewWorkspaceRoute) },
+                    importing = { navigation.navigate(ImportRoute(it.value)) },
                 ),
             )
         }
@@ -101,9 +103,22 @@ internal fun Pages(
             NewWorkspaceScreen(
                 onClose = { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() },
                 onSignIn = { navigation.navigate(routeOf(StatusTarget.SIGN_IN)) },
+                onRefused = { navigation.navigate(RefusedRoute) },
             )
         }
-        composable<ImportRoute> { Placeholder(Res.string.page_import, back) }
+        composable<ImportRoute> { entry ->
+            val close: () -> Unit = { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() }
+            ImportScreen(
+                WorkspaceId(entry.toRoute<ImportRoute>().workspaceId),
+                onClose = close,
+                onSignIn = { navigation.navigate(routeOf(StatusTarget.SIGN_IN)) },
+                onNewWorkspace = {
+                    close()
+                    navigation.openForm(NewWorkspaceRoute)
+                },
+                onRefused = { navigation.navigate(RefusedRoute) },
+            )
+        }
 
         navigation<OverviewTab>(startDestination = OverviewRoute) {
             composable<OverviewRoute> { OverviewScreen(overviewActions(navigation, onTab)) }

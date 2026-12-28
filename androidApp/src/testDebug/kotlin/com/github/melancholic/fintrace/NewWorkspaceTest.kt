@@ -287,7 +287,6 @@ class NewWorkspaceTest {
             offline = false,
             canCreateNow = false,
             edited = false,
-            seeded = false,
             depth = 0,
         )
         var asked = 0

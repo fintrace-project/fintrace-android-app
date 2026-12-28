@@ -50,7 +50,6 @@ private fun editing(
     offline = offline,
     canCreateNow = true,
     edited = false,
-    seeded = true,
     depth = if (editor == null) 0 else 1,
 )
 
