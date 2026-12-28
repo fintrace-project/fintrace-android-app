@@ -159,6 +159,10 @@ internal fun isUrgent(state: SyncState): Boolean = state.refused > 0 ||
         -> true
     }
 
+// The words of the status line, for a page that says the same elsewhere.
+@Composable
+fun stoppedText(stopped: Stopped): String = stringResource(textOf(stopped))
+
 private fun textOf(stopped: Stopped): StringResource = when (stopped) {
     Stopped.Offline -> Res.string.status_offline
     is Stopped.Unavailable -> Res.string.status_unavailable
