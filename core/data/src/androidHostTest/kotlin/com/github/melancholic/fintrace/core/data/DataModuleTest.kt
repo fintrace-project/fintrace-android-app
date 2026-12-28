@@ -2,6 +2,7 @@ package com.github.melancholic.fintrace.core.data
 
 import com.github.melancholic.fintrace.core.domain.AccessTokens
 import com.github.melancholic.fintrace.core.domain.Connection
+import com.github.melancholic.fintrace.core.domain.Import
 import com.github.melancholic.fintrace.core.domain.Ledger
 import com.github.melancholic.fintrace.core.domain.LocalData
 import com.github.melancholic.fintrace.core.domain.Outbox
@@ -45,9 +46,10 @@ class DataModuleTest {
             koin.get<PhoneClock>(),
             koin.get<BackgroundReplay>(),
             koin.get<WorkspaceCreation>(),
+            koin.get<Import>(),
         )
 
-        assertEquals(8, answered.size)
+        assertEquals(9, answered.size)
         koin.get<DataScope>().scope.cancel()
         app.close()
     }

@@ -68,13 +68,13 @@ internal class Phone : AutoCloseable {
     val files = TestFiles()
     val scope = CoroutineScope(Dispatchers.Default)
     val store = LocalStore(files, session, scope)
-    val ledger = LocalLedger(store, clock)
     val statistics = LocalStatistics(store)
     val connection = TestConnection()
     var now = Instant.parse("2027-02-03T07:00:00Z")
     val time = object : Clock {
         override fun now() = this@Phone.now
     }
+    val ledger = LocalLedger(store, clock, time)
     val pull = CorePull(store, session, tokens, connection, clock, core.engine, { "Europe/Helsinki" }, time)
 
     fun pass() = runBlocking { pull.pass() }

@@ -11,6 +11,10 @@ import com.github.melancholic.fintrace.core.domain.Write
 import com.github.melancholic.fintrace.core.domain.WriteId
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Clock
+import kotlin.time.Instant
+
+// As Core refuses a write into a workspace it is importing into.
+internal class Importing : IllegalStateException("An import into the workspace is under way")
 
 internal class LocalOutbox(
     private val store: LocalStore,
@@ -19,17 +23,19 @@ internal class LocalOutbox(
 ) : Outbox {
     override suspend fun submit(workspace: WorkspaceId, write: Write) {
         change {
+            refuseWhileImporting(workspace.value)
             enqueue(workspace.value, write)
             rebuild(workspace.value)
         }
         send()
     }
 
-    override fun refused(): Flow<List<RefusedWrite>> = store.watch(emptyList()) { refusedWrites() }
+    override fun refused(): Flow<List<RefusedWrite>> = store.watch(emptyList()) { refusedWrites(time.now()) }
 
-    override suspend fun refused(id: WriteId): RefusedWrite? = store.current()?.read { refusedWrites().find { it.id == id } }
+    override suspend fun refused(id: WriteId): RefusedWrite? = store.current()?.read { refusedWrites(time.now()).find { it.id == id } }
 
     override suspend fun correct(id: WriteId, write: Write) = settle(id) { row, waiting ->
+        refuseWhileImporting(row.workspace_id)
         require(write.stored().entityId == row.entity_id) { "Another thing's write" }
         val corrected = row.write().with(write)
         sendAgain(row, corrected)
@@ -37,6 +43,7 @@ internal class LocalOutbox(
     }
 
     override suspend fun resend(id: WriteId) = settle(id) { row, waiting ->
+        refuseWhileImporting(row.workspace_id)
         (listOf(row) + waiting).forEach { sendAgain(it, it.write()) }
     }
 
@@ -50,6 +57,10 @@ internal class LocalOutbox(
         action(row, waitingFor(row, refusedRows()).map { it.row })
         rebuild(row.workspace_id)
     }.also { send() }
+
+    private fun LocalDatabase.refuseWhileImporting(workspace: String) {
+        if (workspace in blocked(time.now())) throw Importing()
+    }
 
     // The write is saved whatever becomes of this.
     private fun send() = try {
@@ -309,9 +320,9 @@ private fun waitingFor(row: Queued_write, refused: List<RefusedRow>): List<Refus
     }
 }
 
-private fun LocalDatabase.refusedWrites(): List<RefusedWrite> {
+private fun LocalDatabase.refusedWrites(now: Instant): List<RefusedWrite> {
     val refused = refusedRows()
-    val workspaces = allWorkspaces().associateBy { it.id.value }
+    val workspaces = allWorkspaces(now).associateBy { it.id.value }
     return refused.mapNotNull { one ->
         val row = one.row
         RefusedWrite(

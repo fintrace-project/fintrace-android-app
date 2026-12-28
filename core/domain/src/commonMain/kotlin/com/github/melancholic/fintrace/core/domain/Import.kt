@@ -3,6 +3,9 @@ package com.github.melancholic.fintrace.core.domain
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.io.RawSource
 
+// The importer takes 50 MB a request, the multipart framing included.
+const val IMPORT_MAX_BYTES = 50L * 1024 * 1024 - 4 * 1024
+
 interface Import {
     val state: StateFlow<ImportState> // outlives the screen: leaving it does not stop an upload
     fun start(target: ImportTarget, file: ImportFile)

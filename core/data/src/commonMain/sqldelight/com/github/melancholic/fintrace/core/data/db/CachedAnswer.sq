@@ -21,3 +21,6 @@ DELETE FROM cached_answer WHERE workspace_id = ? AND request LIKE :pattern;
 
 deleteOfWorkspace:
 DELETE FROM cached_answer WHERE workspace_id = ?;
+
+ofRequest:
+SELECT workspace_id, fetched_at FROM cached_answer WHERE request = ?;
