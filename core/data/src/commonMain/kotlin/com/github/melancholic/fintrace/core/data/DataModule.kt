@@ -1,5 +1,6 @@
 package com.github.melancholic.fintrace.core.data
 
+import com.github.melancholic.fintrace.core.domain.Import
 import com.github.melancholic.fintrace.core.domain.Ledger
 import com.github.melancholic.fintrace.core.domain.LocalData
 import com.github.melancholic.fintrace.core.domain.Outbox
@@ -14,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.datetime.TimeZoneContext
 import org.koin.core.module.Module
 import org.koin.dsl.module
+import kotlin.time.Clock
 
 internal expect val platformModule: Module
 
@@ -33,7 +35,12 @@ val dataModule: Module = module {
     single<PhoneClock> { SystemPhoneClock(get<DataScope>().scope) }
     single { LocalCopyHealth() }
     single { LocalStore(get(), get(), get<DataScope>().scope, health = get()) }
-    single<Ledger> { LocalLedger(get(), get()) }
+    single { ImportBlocks(get(), Clock.System, get<DataScope>().scope) }
+    single<Ledger> {
+        // Lifts an import's block when its time is over, also one left by a process that died.
+        get<ImportBlocks>()
+        LocalLedger(get(), get())
+    }
     single<Outbox> {
         LocalOutbox(get()) {
             get<Sync>().request()
@@ -43,9 +50,15 @@ val dataModule: Module = module {
     single { BackgroundReplay(get(), get()) }
     single<Statistics> { LocalStatistics(get()) }
     single<LocalData> { DeviceData(get()) }
+    single { NewWorkspaces() }
     single<WorkspaceCreation> {
         val zone = { TimeZoneContext.System.currentTimeZone().id }
-        CoreCreation(get(), get(), get(), get<CoreEngine>().engine, get(), zone, get<DataScope>().scope)
+        CoreCreation(get(), get(), get(), get<CoreEngine>().engine, get(), zone, get<DataScope>().scope, get())
+    }
+    single<Import> {
+        val zone = { TimeZoneContext.System.currentTimeZone().id }
+        val engine = get<CoreEngine>().engine
+        CoreImport(get(), get(), get(), engine, get(), get(), get(), zone, get<DataScope>().scope)
     }
     single<Sync> {
         val zone = { TimeZoneContext.System.currentTimeZone().id }

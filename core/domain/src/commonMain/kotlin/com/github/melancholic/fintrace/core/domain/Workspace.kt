@@ -10,7 +10,8 @@ data class Workspace(
     val pulledAt: Instant?, // null: never pulled, so nothing to show yet
     val gone: Boolean, // deleted elsewhere, kept for its unsettled writes
     val writable: Boolean, // NEW or ACTIVE, and not gone
-    val firstWriteClosesImport: Boolean, // NEW with nothing queued: the forms say so
+    // NEW with nothing queued: the forms say so. True with IMPORTING marks this phone's own import block.
+    val firstWriteClosesImport: Boolean,
 )
 
 enum class WorkspaceStatus { NEW, IMPORTING, ACTIVE, ARCHIVED }

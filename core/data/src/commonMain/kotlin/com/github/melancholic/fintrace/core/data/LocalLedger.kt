@@ -35,23 +35,28 @@ import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.UtcOffset
 import kotlin.math.abs
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class LocalLedger(
     private val store: LocalStore,
     private val clock: PhoneClock,
+    private val time: Clock = Clock.System,
 ) : Ledger {
-    override fun workspaces(): Flow<List<Workspace>> = store.watch(emptyList()) { allWorkspaces() }
+    override fun workspaces(): Flow<List<Workspace>> = store.watch(emptyList()) { allWorkspaces(time.now()) }
 
     override fun workspaceList(): Flow<List<Workspace>?> = store.watch<List<Workspace>?>(null) {
         // A file of an earlier version has workspaces and no mark.
-        allWorkspaces().takeIf { it.isNotEmpty() || cachedAnswerQueries.latest(NO_WORKSPACE, LIST_FETCHED).executeAsOneOrNull() != null }
+        allWorkspaces(time.now()).takeIf {
+            it.isNotEmpty() ||
+                cachedAnswerQueries.latest(NO_WORKSPACE, LIST_FETCHED).executeAsOneOrNull() != null
+        }
     }
 
     override fun openWorkspace(): Flow<Workspace?> = store.watch<Workspace?>(null) {
         val open = ownerQueries.read().executeAsOneOrNull()?.open_workspace_id
-        allWorkspaces().firstOrNull { it.id.value == open }
+        allWorkspaces(time.now()).firstOrNull { it.id.value == open }
     }
 
     override suspend fun open(id: WorkspaceId) {
@@ -139,10 +144,13 @@ private fun occurred(micros: Long, offsetSeconds: Long) = OccurredAt(micros, Utc
 
 private fun planned(day: String, today: LocalDate) = LocalDate.parse(day) > today
 
-internal fun LocalDatabase.allWorkspaces(): List<Workspace> {
+internal fun LocalDatabase.allWorkspaces(now: Instant): List<Workspace> {
     val queued = queuedWriteQueries.workspacesWithWrites().executeAsList().toSet()
+    val blocked = blocked(now)
     return workspaceQueries.listed().executeAsList().sortedWith(byRecentUse).map {
-        val status = WorkspaceStatus.valueOf(it.status)
+        // Core still says NEW. Told apart from Core's own IMPORTING by firstWriteClosesImport, which that never has.
+        val own = it.id in blocked
+        val status = if (own) WorkspaceStatus.IMPORTING else WorkspaceStatus.valueOf(it.status)
         val gone = it.gone != 0L
         Workspace(
             id = WorkspaceId(it.id),
@@ -152,7 +160,7 @@ internal fun LocalDatabase.allWorkspaces(): List<Workspace> {
             pulledAt = it.pulled_at?.let(::instant),
             gone = gone,
             writable = !gone && (status == WorkspaceStatus.NEW || status == WorkspaceStatus.ACTIVE),
-            firstWriteClosesImport = status == WorkspaceStatus.NEW && it.id !in queued,
+            firstWriteClosesImport = own || (status == WorkspaceStatus.NEW && it.id !in queued),
         )
     }
 }
