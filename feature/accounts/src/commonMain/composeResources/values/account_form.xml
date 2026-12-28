@@ -2,16 +2,9 @@
 <resources>
     <string name="account_new">New account</string>
     <string name="account_edit_title">Edit account</string>
-    <string name="account_currency">Currency</string>
-    <string name="account_currency_value">%1$s · %2$s</string>
     <string name="account_currency_fixed">The currency is fixed once the account exists.</string>
     <string name="account_currency_held">The currency stays as it was. For another one, discard this and add the account again.</string>
     <string name="account_currency_moves">Entries already made for this account keep their numbers in the new currency.</string>
-    <string name="account_currency_search">Search</string>
-    <string name="account_currency_used">Used here</string>
-    <string name="account_currency_all">All</string>
-    <string name="account_currency_none">No currency matches.</string>
-    <string name="account_on_it">On it now</string>
     <string name="account_on_it_hint">Leave it empty to start from zero. A debt is typed with a minus.</string>
     <string name="account_now">Now</string>
     <string name="account_time_on_add">When you press Add</string>

@@ -1,6 +1,6 @@
-package com.github.melancholic.fintrace.feature.accounts
+package com.github.melancholic.fintrace.core.ui
 
-data class CurrencyName(
+internal data class CurrencyName(
     val code: String,
     val name: String,
 )
