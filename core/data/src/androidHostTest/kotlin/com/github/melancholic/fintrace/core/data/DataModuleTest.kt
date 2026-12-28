@@ -9,6 +9,7 @@ import com.github.melancholic.fintrace.core.domain.PhoneClock
 import com.github.melancholic.fintrace.core.domain.Session
 import com.github.melancholic.fintrace.core.domain.Statistics
 import com.github.melancholic.fintrace.core.domain.Sync
+import com.github.melancholic.fintrace.core.domain.WorkspaceCreation
 import kotlinx.coroutines.cancel
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -43,9 +44,10 @@ class DataModuleTest {
             koin.get<LocalData>(),
             koin.get<PhoneClock>(),
             koin.get<BackgroundReplay>(),
+            koin.get<WorkspaceCreation>(),
         )
 
-        assertEquals(7, answered.size)
+        assertEquals(8, answered.size)
         koin.get<DataScope>().scope.cancel()
         app.close()
     }

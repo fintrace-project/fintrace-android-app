@@ -6,6 +6,7 @@ import com.github.melancholic.fintrace.core.domain.Outbox
 import com.github.melancholic.fintrace.core.domain.PhoneClock
 import com.github.melancholic.fintrace.core.domain.Statistics
 import com.github.melancholic.fintrace.core.domain.Sync
+import com.github.melancholic.fintrace.core.domain.WorkspaceCreation
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,10 @@ val dataModule: Module = module {
     single { BackgroundReplay(get(), get()) }
     single<Statistics> { LocalStatistics(get()) }
     single<LocalData> { DeviceData(get()) }
+    single<WorkspaceCreation> {
+        val zone = { TimeZoneContext.System.currentTimeZone().id }
+        CoreCreation(get(), get(), get(), get<CoreEngine>().engine, get(), zone, get<DataScope>().scope)
+    }
     single<Sync> {
         val zone = { TimeZoneContext.System.currentTimeZone().id }
         val pull = CorePull(get(), get(), get(), get(), get(), get<CoreEngine>().engine, zone)
