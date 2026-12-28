@@ -7,7 +7,6 @@
     <string name="bar_add">Add an operation</string>
     <string name="bar_menu">Menu</string>
     <string name="strip_archived">Archived, read only</string>
-    <string name="page_new_workspace">New workspace</string>
     <string name="page_import">Import history</string>
     <string name="page_categories">Categories</string>
     <string name="page_refused">Refused</string>

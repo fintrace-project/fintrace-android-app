@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
@@ -17,6 +19,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,8 +36,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.melancholic.fintrace.core.domain.CreationState
 import com.github.melancholic.fintrace.core.domain.SyncState
 import com.github.melancholic.fintrace.core.domain.Workspace
+import com.github.melancholic.fintrace.core.domain.WorkspaceCreation
 import com.github.melancholic.fintrace.core.ui.ActionButton
 import com.github.melancholic.fintrace.core.ui.EmptyState
 import com.github.melancholic.fintrace.core.ui.FintraceIcons
@@ -53,6 +58,8 @@ import com.github.melancholic.fintrace.feature.manage.resources.list_sign_in_tex
 import com.github.melancholic.fintrace.feature.manage.resources.list_sign_in_title
 import com.github.melancholic.fintrace.feature.manage.resources.listing_text
 import com.github.melancholic.fintrace.feature.manage.resources.listing_title
+import com.github.melancholic.fintrace.feature.manage.resources.new_title
+import com.github.melancholic.fintrace.feature.manage.resources.new_unfinished
 import com.github.melancholic.fintrace.feature.manage.resources.none_check
 import com.github.melancholic.fintrace.feature.manage.resources.none_text
 import com.github.melancholic.fintrace.feature.manage.resources.none_title
@@ -72,6 +79,7 @@ class WorkspacesActions(
     val settings: () -> Unit,
     val refused: () -> Unit,
     val status: (StatusTarget) -> Unit,
+    val add: () -> Unit = {},
 )
 
 @Composable
@@ -80,7 +88,8 @@ fun WorkspacesScreen(actions: WorkspacesActions) {
     val state by model.state.collectAsStateWithLifecycle()
     val sync by model.syncState.collectAsStateWithLifecycle()
     val progress by koinInject<SyncProgress>().shown.collectAsStateWithLifecycle()
-    WorkspacesContent(state, sync, progress, actions, onOpen = model::open, onRetry = model::retry)
+    val unfinished = unfinishedCreation()
+    WorkspacesContent(state, sync, progress, actions, model::open, model::retry, unfinished)
 }
 
 @Composable
@@ -91,10 +100,18 @@ fun WorkspacesContent(
     actions: WorkspacesActions,
     onOpen: (Workspace) -> Unit,
     onRetry: () -> Unit,
+    unfinished: Boolean = false,
 ) {
-    PageScaffold(stringResource(Res.string.workspaces_title), actions = { Menu(sync.refused, actions) }) { insets ->
+    PageScaffold(
+        stringResource(Res.string.workspaces_title),
+        actions = {
+            if (state is WorkspacesState.Listed || state == WorkspacesState.None) AddWorkspace(actions.add)
+            Menu(sync.refused, actions)
+        },
+    ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
             StatusStrip(sync, actions.status, progress = progress)
+            if (unfinished) Unfinished(actions.add)
             when (state) {
                 WorkspacesState.Loading -> Unit
 
@@ -106,10 +123,12 @@ fun WorkspacesContent(
                     stringResource(Res.string.none_title),
                     text = stringResource(Res.string.none_text),
                 ) {
+                    ActionButton(stringResource(Res.string.new_title), actions.add, Modifier.fillMaxWidth())
                     ActionButton(
                         stringResource(Res.string.none_check),
                         onRetry,
                         Modifier.fillMaxWidth(),
+                        main = false,
                         enabled = sync.activity == SyncState.Activity.IDLE,
                     )
                 }
@@ -118,6 +137,31 @@ fun WorkspacesContent(
             }
         }
     }
+}
+
+@Composable
+internal fun AddWorkspace(onClick: () -> Unit) {
+    IconButton(onClick) {
+        Icon(painterResource(FintraceIcons.plus), stringResource(Res.string.new_title))
+    }
+}
+
+// A send that failed after its page was left is told of here, and nowhere else.
+@Composable
+internal fun unfinishedCreation(): Boolean {
+    val state by koinInject<WorkspaceCreation>().state.collectAsStateWithLifecycle()
+    return state is CreationState.Failed
+}
+
+@Composable
+internal fun Unfinished(onClick: () -> Unit) {
+    Text(
+        stringResource(Res.string.new_unfinished),
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp)
+            .wrapContentHeight().padding(horizontal = 16.dp, vertical = 8.dp),
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable

@@ -22,7 +22,6 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.toRoute
 import com.github.melancholic.fintrace.composeapp.resources.Res
 import com.github.melancholic.fintrace.composeapp.resources.page_import
-import com.github.melancholic.fintrace.composeapp.resources.page_new_workspace
 import com.github.melancholic.fintrace.composeapp.resources.page_not_built
 import com.github.melancholic.fintrace.composeapp.resources.page_settings
 import com.github.melancholic.fintrace.composeapp.resources.tab_operations
@@ -35,6 +34,7 @@ import com.github.melancholic.fintrace.core.domain.RecordedBalance
 import com.github.melancholic.fintrace.core.domain.Transfer
 import com.github.melancholic.fintrace.core.domain.newId
 import com.github.melancholic.fintrace.core.ui.PageScaffold
+import com.github.melancholic.fintrace.core.ui.StatusTarget
 import com.github.melancholic.fintrace.feature.accounts.AccountActions
 import com.github.melancholic.fintrace.feature.accounts.AccountFormScreen
 import com.github.melancholic.fintrace.feature.accounts.AccountScreen
@@ -50,6 +50,7 @@ import com.github.melancholic.fintrace.feature.manage.CategoriesActions
 import com.github.melancholic.fintrace.feature.manage.CategoriesScreen
 import com.github.melancholic.fintrace.feature.manage.CategoryFormScreen
 import com.github.melancholic.fintrace.feature.manage.CategoryRequest
+import com.github.melancholic.fintrace.feature.manage.NewWorkspaceScreen
 import com.github.melancholic.fintrace.feature.manage.RefusedActions
 import com.github.melancholic.fintrace.feature.manage.RefusedEdit
 import com.github.melancholic.fintrace.feature.manage.RefusedScreen
@@ -92,10 +93,16 @@ internal fun Pages(
                     settings = { navigation.navigate(SettingsRoute) },
                     refused = { navigation.navigate(RefusedRoute) },
                     status = { navigation.navigate(routeOf(it)) },
+                    add = { navigation.openForm(NewWorkspaceRoute) },
                 ),
             )
         }
-        composable<NewWorkspaceRoute> { Placeholder(Res.string.page_new_workspace, back) }
+        composable<NewWorkspaceRoute> { entry ->
+            NewWorkspaceScreen(
+                onClose = { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() },
+                onSignIn = { navigation.navigate(routeOf(StatusTarget.SIGN_IN)) },
+            )
+        }
         composable<ImportRoute> { Placeholder(Res.string.page_import, back) }
 
         navigation<OverviewTab>(startDestination = OverviewRoute) {

@@ -66,7 +66,9 @@ private fun TabTopBar(navigation: NavController) {
         onSettings = { navigation.navigate(SettingsRoute) },
         onStatus = { navigation.navigate(routeOf(it)) },
     )
-    if (switching) WorkspacesSheet(onDismiss = { switching = false })
+    if (switching) {
+        WorkspacesSheet(onDismiss = { switching = false }, onAdd = { navigation.openForm(NewWorkspaceRoute) })
+    }
 }
 
 @Composable

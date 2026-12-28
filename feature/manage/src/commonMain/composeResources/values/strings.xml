@@ -23,7 +23,7 @@
     <string name="list_failed_text">They are not on this phone yet.</string>
     <string name="list_retry">Try again</string>
     <string name="none_title">No workspaces yet</string>
-    <string name="none_text">Create one in fintrace’s web app, empty or from your history. It appears here at the next sync.</string>
+    <string name="none_text">A workspace holds your accounts, categories and entries.</string>
     <string name="none_check">Check again</string>
     <string name="categories_title">Categories</string>
     <string name="categories_loading">Loading</string>
