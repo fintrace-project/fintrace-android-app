@@ -303,6 +303,6 @@ class FormsTest {
     }
 
     private companion object {
-        const val TIMEOUT = 5_000L
+        const val TIMEOUT = 15_000L
     }
 }

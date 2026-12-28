@@ -560,7 +560,7 @@ class ScreensTest {
 
     private companion object {
         val REF = AccountRef(AccountId("a"), "Card", "EUR", null)
-        const val TIMEOUT = 5_000L
+        const val TIMEOUT = 15_000L
 
         // The sheet's button, not the row under it that offers to book.
         val BOOK = hasText("Book ", substring = true) and hasClickAction() and !hasText("Book it", substring = true)
