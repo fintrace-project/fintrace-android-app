@@ -2,6 +2,7 @@ package com.github.melancholic.fintrace.feature.manage
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -29,9 +30,10 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorkspacesSheet(onDismiss: () -> Unit) {
+fun WorkspacesSheet(onDismiss: () -> Unit, onAdd: () -> Unit) {
     val model = koinViewModel<WorkspacesViewModel>()
     val state by model.state.collectAsStateWithLifecycle()
+    val unfinished = unfinishedCreation()
     ModalBottomSheet(
         onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -43,7 +45,10 @@ fun WorkspacesSheet(onDismiss: () -> Unit) {
                 CircularProgressIndicator()
             }
 
-            is WorkspacesState.Listed -> WorkspacesSheetContent(listed) { model.open(it, onDismiss) }
+            is WorkspacesState.Listed -> WorkspacesSheetContent(listed, unfinished, onAdd = {
+                onDismiss()
+                onAdd()
+            }) { model.open(it, onDismiss) }
 
             // Neither is met while a workspace is open.
             is WorkspacesState.Unlisted, WorkspacesState.None -> Unit
@@ -52,14 +57,23 @@ fun WorkspacesSheet(onDismiss: () -> Unit) {
 }
 
 @Composable
-fun WorkspacesSheetContent(state: WorkspacesState.Listed, onOpen: (Workspace) -> Unit) {
+fun WorkspacesSheetContent(
+    state: WorkspacesState.Listed,
+    unfinished: Boolean = false,
+    onAdd: () -> Unit = {},
+    onOpen: (Workspace) -> Unit,
+) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-        Text(
-            stringResource(Res.string.workspaces_title),
-            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).semantics { heading() },
-            style = MaterialTheme.typography.titleMedium,
-        )
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(Res.string.workspaces_title),
+                Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            AddWorkspace(onAdd)
+        }
         HorizontalDivider()
+        if (unfinished) Unfinished(onAdd)
         state.live.forEach { row -> WorkspaceRowItem(row, inSheet = true) { onOpen(row.workspace) } }
         if (state.archived.isNotEmpty()) {
             ArchivedHead(Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp))
