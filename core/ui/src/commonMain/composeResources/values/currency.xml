@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="currency">Currency</string>
+    <string name="currency_value">%1$s · %2$s</string>
+    <string name="currency_search">Search</string>
+    <string name="currency_used">Used here</string>
+    <string name="currency_all">All</string>
+    <string name="currency_none">No currency matches.</string>
+    <string name="on_it">On it now</string>
+</resources>

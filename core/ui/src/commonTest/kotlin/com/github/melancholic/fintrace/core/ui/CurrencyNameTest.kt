@@ -1,4 +1,4 @@
-package com.github.melancholic.fintrace.feature.accounts
+package com.github.melancholic.fintrace.core.ui
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -119,6 +119,7 @@ fun NameCard(
     onIcon: () -> Unit,
     problem: NameProblem?,
     autoFocus: Boolean = false,
+    error: String? = null, // one the name's own rules do not know of
 ) {
     val field = rememberTextFieldState(name)
     LaunchedEffect(field) { snapshotFlow { field.text.toString() }.collect(onName) }
@@ -189,21 +190,31 @@ fun NameCard(
                 }
             }
         }
-        if (problem != null) {
-            Text(
-                stringResource(
-                    when (problem) {
-                        NameProblem.REQUIRED -> Res.string.name_required
-                        NameProblem.TOO_LONG -> Res.string.name_too_long
-                        NameProblem.CHARACTERS -> Res.string.name_characters
-                    },
-                ),
-                Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-            )
+        val said = problem?.let { nameProblemText(it) } ?: error
+        if (said != null) {
+            NameError(said)
         }
     }
+}
+
+@Composable
+fun nameProblemText(problem: NameProblem): String = stringResource(
+    when (problem) {
+        NameProblem.REQUIRED -> Res.string.name_required
+        NameProblem.TOO_LONG -> Res.string.name_too_long
+        NameProblem.CHARACTERS -> Res.string.name_characters
+    },
+)
+
+// Said under a name that cannot be used.
+@Composable
+fun NameError(text: String) {
+    Text(
+        text,
+        Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 // One field of a form: what it is, what it says, and the way to change it, if it can be.

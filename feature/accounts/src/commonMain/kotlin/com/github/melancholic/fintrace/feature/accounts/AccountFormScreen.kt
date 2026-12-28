@@ -1,17 +1,9 @@
 package com.github.melancholic.fintrace.feature.accounts
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,13 +16,12 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.melancholic.fintrace.core.domain.RefusalReason
-import com.github.melancholic.fintrace.core.ui.AmountField
-import com.github.melancholic.fintrace.core.ui.ChoiceRow
+import com.github.melancholic.fintrace.core.ui.CurrencyRowField
+import com.github.melancholic.fintrace.core.ui.CurrencySheet
 import com.github.melancholic.fintrace.core.ui.DateSheet
 import com.github.melancholic.fintrace.core.ui.FormMessage
 import com.github.melancholic.fintrace.core.ui.FormNote
@@ -39,11 +30,9 @@ import com.github.melancholic.fintrace.core.ui.FormTitle
 import com.github.melancholic.fintrace.core.ui.IconPicker
 import com.github.melancholic.fintrace.core.ui.ManageFooter
 import com.github.melancholic.fintrace.core.ui.NameCard
-import com.github.melancholic.fintrace.core.ui.OptionRow
+import com.github.melancholic.fintrace.core.ui.OnItField
 import com.github.melancholic.fintrace.core.ui.Pill
 import com.github.melancholic.fintrace.core.ui.RefusalNote
-import com.github.melancholic.fintrace.core.ui.SearchField
-import com.github.melancholic.fintrace.core.ui.currencySymbol
 import com.github.melancholic.fintrace.core.ui.formatTime
 import com.github.melancholic.fintrace.core.ui.notRefusedText
 import com.github.melancholic.fintrace.core.ui.sendAgainText
@@ -53,32 +42,23 @@ import com.github.melancholic.fintrace.feature.accounts.resources.Res
 import com.github.melancholic.fintrace.feature.accounts.resources.account_add
 import com.github.melancholic.fintrace.feature.accounts.resources.account_archived_closed
 import com.github.melancholic.fintrace.feature.accounts.resources.account_closes_import
-import com.github.melancholic.fintrace.feature.accounts.resources.account_currency
-import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_all
 import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_fixed
 import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_held
 import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_moves
-import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_none
-import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_search
-import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_used
-import com.github.melancholic.fintrace.feature.accounts.resources.account_currency_value
 import com.github.melancholic.fintrace.feature.accounts.resources.account_date_hint
 import com.github.melancholic.fintrace.feature.accounts.resources.account_edit_title
 import com.github.melancholic.fintrace.feature.accounts.resources.account_gone
 import com.github.melancholic.fintrace.feature.accounts.resources.account_later
 import com.github.melancholic.fintrace.feature.accounts.resources.account_new
 import com.github.melancholic.fintrace.feature.accounts.resources.account_now
-import com.github.melancholic.fintrace.feature.accounts.resources.account_on_it
 import com.github.melancholic.fintrace.feature.accounts.resources.account_on_it_hint
 import com.github.melancholic.fintrace.feature.accounts.resources.account_read_only
 import com.github.melancholic.fintrace.feature.accounts.resources.account_save
 import com.github.melancholic.fintrace.feature.accounts.resources.account_time_on_add
 import com.github.melancholic.fintrace.feature.accounts.resources.accounts_loading
-import com.github.melancholic.fintrace.feature.accounts.resources.currencies
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -180,7 +160,6 @@ private fun AccountForm(state: AccountFormState.Form, actions: AccountFormAction
         )
         return
     }
-    val all = currencyNames(stringArrayResource(Res.array.currencies))
     FormScaffold(
         actions.close,
         header = { FormTitle(stringResource(if (state.editing) Res.string.account_edit_title else Res.string.account_new)) },
@@ -213,13 +192,8 @@ private fun AccountForm(state: AccountFormState.Form, actions: AccountFormAction
             autoFocus = (!state.editing && state.reason == null && state.name.isEmpty()) ||
                 state.reason == RefusalReason.WrongField(RefusalReason.Field.NAME),
         )
-        OptionRow(
-            stringResource(Res.string.account_currency),
-            stringResource(
-                Res.string.account_currency_value,
-                state.currency,
-                all.find { it.code == state.currency }?.name ?: state.currency,
-            ),
+        CurrencyRowField(
+            state.currency,
             onClick = if (state.editing || state.currencyNote == CurrencyNote.HELD) {
                 null
             } else {
@@ -241,8 +215,8 @@ private fun AccountForm(state: AccountFormState.Form, actions: AccountFormAction
     }
     when (over) {
         Over.CURRENCY -> CurrencySheet(
-            all,
-            state,
+            state.used,
+            state.currency,
             onChoose = {
                 actions.currency(it)
                 dismiss()
@@ -287,15 +261,7 @@ private fun OnItNow(
     actions: AccountFormActions,
     onDate: () -> Unit,
 ) {
-    val label = stringResource(Res.string.account_on_it)
-    Text(
-        label,
-        Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() },
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontWeight = FontWeight.SemiBold,
-        style = MaterialTheme.typography.bodySmall,
-    )
-    AmountField(state.value, actions.value, currency = state.currency, label = label, signed = true)
+    OnItField(state.value, actions.value, state.currency)
     val day = state.day
     val time = state.time
     Pill(
@@ -315,76 +281,4 @@ private fun OnItNow(
         )
     }
     FormNote(stringResource(Res.string.account_on_it_hint))
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CurrencySheet(
-    all: List<CurrencyName>,
-    state: AccountFormState.Form,
-    onChoose: (String) -> Unit,
-    onDismiss: () -> Unit,
-) = ModalBottomSheet(
-    onDismiss,
-    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    containerColor = MaterialTheme.colorScheme.surface,
-) {
-    CurrencyList(all, state.used, state.currency, onChoose)
-}
-
-@Composable
-internal fun CurrencyList(
-    all: List<CurrencyName>,
-    used: List<String>,
-    chosen: String,
-    onChoose: (String) -> Unit,
-) {
-    val search = rememberTextFieldState()
-    val query = search.text.toString()
-    val (here, others) = currencyChoices(all, used)
-    fun List<CurrencyName>.found() = filter { it.matches(query, currencySymbol(it.code)) }
-    val foundHere = here.found()
-    val foundOthers = others.found()
-    Column(Modifier.fillMaxWidth()) {
-        Text(
-            stringResource(Res.string.account_currency),
-            Modifier.padding(horizontal = 20.dp, vertical = 4.dp).semantics { heading() },
-            style = MaterialTheme.typography.titleMedium,
-        )
-        val label = stringResource(Res.string.account_currency_search)
-        SearchField(search, label, label, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
-            listOf(Res.string.account_currency_used to foundHere, Res.string.account_currency_all to foundOthers)
-                .filter { it.second.isNotEmpty() }
-                .forEach { (title, list) ->
-                    item {
-                        Text(
-                            stringResource(title),
-                            Modifier.padding(horizontal = 20.dp, vertical = 6.dp).semantics { heading() },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    items(list.size, key = { list[it].code }) { index ->
-                        HorizontalDivider()
-                        CurrencyRow(list[index], list[index].code == chosen) { onChoose(list[index].code) }
-                    }
-                }
-            if (foundHere.isEmpty() && foundOthers.isEmpty()) {
-                item {
-                    Text(stringResource(Res.string.account_currency_none), Modifier.padding(20.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CurrencyRow(
-    currency: CurrencyName,
-    chosen: Boolean,
-    onClick: () -> Unit,
-) = ChoiceRow(chosen, onClick) {
-    Text(currency.code, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-    Text(currency.name, Modifier.weight(1f))
 }
