@@ -262,7 +262,7 @@ class OverviewViewModelTest {
         val ledger = object : Ledger by world.ledger {
             override fun accounts(workspace: WorkspaceId) = accounts?.let(::flowOf) ?: world.ledger.accounts(workspace)
         }
-        val statistics = object : Statistics {
+        val statistics = object : Statistics by world.statistics {
             override fun totals(workspace: WorkspaceId) = totals?.let(::flowOf) ?: world.statistics.totals(workspace)
         }
         return assertIs<OverviewState.Loaded>(collected(world, sync, ledger, statistics).state.value)

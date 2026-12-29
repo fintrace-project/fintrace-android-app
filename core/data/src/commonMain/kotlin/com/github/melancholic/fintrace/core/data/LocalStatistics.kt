@@ -5,12 +5,18 @@ import com.github.melancholic.fintrace.core.api.contract.BalancesByCurrenciesRes
 import com.github.melancholic.fintrace.core.data.db.Cached_answer
 import com.github.melancholic.fintrace.core.data.db.LocalDatabase
 import com.github.melancholic.fintrace.core.domain.Amount
+import com.github.melancholic.fintrace.core.domain.Chart
 import com.github.melancholic.fintrace.core.domain.Fetched
+import com.github.melancholic.fintrace.core.domain.Kind
 import com.github.melancholic.fintrace.core.domain.Money
+import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.Statistics
+import com.github.melancholic.fintrace.core.domain.StatisticsFilter
+import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.domain.Totals
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlin.time.Instant
 
 private const val TOTALS = "balances/currencies?"
@@ -52,4 +58,55 @@ internal class LocalStatistics(
             Fetched(totals, Instant.fromEpochSeconds(it.fetched_at / 1_000_000))
         }
     }
+
+    override fun cashFlow(
+        workspace: WorkspaceId,
+        period: Period,
+        filter: StatisticsFilter
+    ) = flowOf(null)
+
+    override fun sixMonths(
+        workspace: WorkspaceId,
+        period: Period,
+        filter: StatisticsFilter
+    ) = flowOf(null)
+
+    override fun balance(
+        workspace: WorkspaceId,
+        period: Period,
+        filter: StatisticsFilter
+    ) = flowOf(null)
+
+    override fun categories(
+        workspace: WorkspaceId,
+        period: Period,
+        kind: Kind,
+        filter: StatisticsFilter,
+    ) = flowOf(null)
+
+    override fun accounts(
+        workspace: WorkspaceId,
+        period: Period,
+        filter: StatisticsFilter
+    ) = flowOf(null)
+
+    override fun weekdays(
+        workspace: WorkspaceId,
+        period: Period,
+        filter: StatisticsFilter
+    ) = flowOf(null)
+
+    override fun days(
+        workspace: WorkspaceId,
+        period: Period.Dated,
+        filter: StatisticsFilter
+    ) = flowOf(null)
+
+    override fun lastHeld(workspace: WorkspaceId, filter: StatisticsFilter) = flowOf(null)
+
+    override suspend fun refresh(
+        workspace: WorkspaceId,
+        filter: StatisticsFilter,
+        charts: Set<Chart>
+    ) = Stopped.Failed
 }

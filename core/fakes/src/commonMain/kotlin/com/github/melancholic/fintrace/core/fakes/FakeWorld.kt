@@ -6,6 +6,7 @@ import com.github.melancholic.fintrace.core.domain.Amount
 import com.github.melancholic.fintrace.core.domain.Balance
 import com.github.melancholic.fintrace.core.domain.CategoryRef
 import com.github.melancholic.fintrace.core.domain.CategoryTree
+import com.github.melancholic.fintrace.core.domain.Chart
 import com.github.melancholic.fintrace.core.domain.Connection
 import com.github.melancholic.fintrace.core.domain.ConnectionSettings
 import com.github.melancholic.fintrace.core.domain.FeedItem
@@ -14,6 +15,7 @@ import com.github.melancholic.fintrace.core.domain.Fetched
 import com.github.melancholic.fintrace.core.domain.Import
 import com.github.melancholic.fintrace.core.domain.ImportFile
 import com.github.melancholic.fintrace.core.domain.ImportTarget
+import com.github.melancholic.fintrace.core.domain.Kind
 import com.github.melancholic.fintrace.core.domain.Ledger
 import com.github.melancholic.fintrace.core.domain.LocalData
 import com.github.melancholic.fintrace.core.domain.Money
@@ -21,6 +23,7 @@ import com.github.melancholic.fintrace.core.domain.OccurredAt
 import com.github.melancholic.fintrace.core.domain.Operation
 import com.github.melancholic.fintrace.core.domain.OperationId
 import com.github.melancholic.fintrace.core.domain.Outbox
+import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.PhoneClock
 import com.github.melancholic.fintrace.core.domain.RecordedBalance
 import com.github.melancholic.fintrace.core.domain.Refusal
@@ -29,6 +32,8 @@ import com.github.melancholic.fintrace.core.domain.Session
 import com.github.melancholic.fintrace.core.domain.SessionState
 import com.github.melancholic.fintrace.core.domain.SignInResult
 import com.github.melancholic.fintrace.core.domain.Statistics
+import com.github.melancholic.fintrace.core.domain.StatisticsFilter
+import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.domain.Sync
 import com.github.melancholic.fintrace.core.domain.Totals
 import com.github.melancholic.fintrace.core.domain.Transfer
@@ -45,6 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.LocalDateTime
@@ -177,6 +183,57 @@ class FakeWorld(
 
     val statistics: Statistics = object : Statistics {
         override fun totals(workspace: WorkspaceId) = books.map { all -> all.of(workspace)?.let(::totalsOf) }
+
+        override fun cashFlow(
+            workspace: WorkspaceId,
+            period: Period,
+            filter: StatisticsFilter
+        ) = flowOf(null)
+
+        override fun sixMonths(
+            workspace: WorkspaceId,
+            period: Period,
+            filter: StatisticsFilter
+        ) = flowOf(null)
+
+        override fun balance(
+            workspace: WorkspaceId,
+            period: Period,
+            filter: StatisticsFilter
+        ) = flowOf(null)
+
+        override fun categories(
+            workspace: WorkspaceId,
+            period: Period,
+            kind: Kind,
+            filter: StatisticsFilter,
+        ) = flowOf(null)
+
+        override fun accounts(
+            workspace: WorkspaceId,
+            period: Period,
+            filter: StatisticsFilter
+        ) = flowOf(null)
+
+        override fun weekdays(
+            workspace: WorkspaceId,
+            period: Period,
+            filter: StatisticsFilter
+        ) = flowOf(null)
+
+        override fun days(
+            workspace: WorkspaceId,
+            period: Period.Dated,
+            filter: StatisticsFilter
+        ) = flowOf(null)
+
+        override fun lastHeld(workspace: WorkspaceId, filter: StatisticsFilter) = flowOf(null)
+
+        override suspend fun refresh(
+            workspace: WorkspaceId,
+            filter: StatisticsFilter,
+            charts: Set<Chart>
+        ) = Stopped.Failed
     }
 
     val creation: WorkspaceCreation = FakeCreation(data.creationEnd, drafts, ::addWorkspace, ::activate)
