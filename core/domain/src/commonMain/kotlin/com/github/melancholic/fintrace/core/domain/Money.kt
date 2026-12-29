@@ -16,3 +16,11 @@ data class Money(
     val amount: Amount,
     val currency: String
 )
+
+// One of Core's shares and ratios, in whole ten-thousandths: 0.2150 is 2150, shown as 21.5%.
+@JvmInline
+value class Ratio(
+    val tenThousandths: Long
+) : Comparable<Ratio> {
+    override fun compareTo(other: Ratio) = tenThousandths.compareTo(other.tenThousandths)
+}
