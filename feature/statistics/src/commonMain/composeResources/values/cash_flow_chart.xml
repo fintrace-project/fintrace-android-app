@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cash_flow_spoken">%1$s: income %2$s, expenses %3$s, left over %4$s</string>
+</resources>
