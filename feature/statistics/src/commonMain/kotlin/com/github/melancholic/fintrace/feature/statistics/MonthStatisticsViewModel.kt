@@ -7,37 +7,20 @@ import com.github.melancholic.fintrace.core.domain.Ledger
 import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.PhoneClock
 import com.github.melancholic.fintrace.core.domain.Statistics
-import com.github.melancholic.fintrace.core.domain.StatisticsFilter
 import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.domain.Sync
-import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
-import kotlin.time.Duration.Companion.seconds
 
-private data class AskedMonths(
-    val workspace: WorkspaceId,
-    val listed: Period,
-    val filter: StatisticsFilter,
-    val today: LocalDate,
-)
-
-private fun StatisticsPick.askedMonths() = AskedMonths(workspace, listedPeriod(period), filter, today)
+// The period asked for is the listed one, not the picked.
+private fun StatisticsPick.askedMonths() = asked().copy(period = listedPeriod(period))
 
 class MonthStatisticsViewModel(
     private val statistics: Statistics,
@@ -45,49 +28,28 @@ class MonthStatisticsViewModel(
     private val sync: Sync,
     private val clock: PhoneClock,
 ) : ViewModel() {
-    private val shown = MutableStateFlow<StatisticsPick?>(null)
-    private val pulls = MutableStateFlow(0)
-    private val refreshing = MutableStateFlow(false)
+    private val requests = PageRequests(ledger, sync)
 
-    // Requests run only while this is collected, as StatisticsViewModel's.
     @OptIn(ExperimentalCoroutinesApi::class)
-    val state: StateFlow<MonthStatisticsState?> = shown.filterNotNull()
+    val state: StateFlow<MonthStatisticsState?> = requests.picks
         .map { it.askedMonths() }
         .distinctUntilChanged()
         .flatMapLatest(::page)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(LINGER.inWholeMilliseconds), null)
+        .whileShown(viewModelScope)
 
-    fun show(pick: StatisticsPick?) {
-        shown.value = pick ?: return
-    }
+    fun show(pick: StatisticsPick?) = requests.show(pick)
 
-    fun refresh() {
-        sync.request()
-        refreshing.value = true
-        pulls.update { it + 1 }
-    }
+    fun refresh() = requests.refresh()
 
-    private fun page(asked: AskedMonths): Flow<MonthStatisticsState> = channelFlow {
-        val stopped = MutableStateFlow<Stopped?>(null)
-        launch {
-            keepFetched(
-                ledger.pulledAt(asked.workspace),
-                pulls,
-                sync,
-                ask = { statistics.refresh(asked.workspace, asked.filter, setOf(Chart.CashFlow(asked.listed))) },
-                ended = { why ->
-                    stopped.value = why
-                    refreshing.value = false
-                },
-            )
-        }
-        content(asked, stopped).collect { send(it) }
-    }
+    private fun page(asked: Asked): Flow<MonthStatisticsState> = requests.page(
+        asked.workspace,
+        ask = { statistics.refresh(asked.workspace, asked.filter, setOf(Chart.CashFlow(asked.period))) },
+    ) { stopped -> content(asked, stopped) }
 
-    private fun content(asked: AskedMonths, stopped: Flow<Stopped?>): Flow<MonthStatisticsState> = combine(
-        shown.filterNotNull().filter { it.askedMonths() == asked },
+    private fun content(asked: Asked, stopped: Flow<Stopped?>): Flow<MonthStatisticsState> = combine(
+        requests.picks.filter { it.askedMonths() == asked },
         combine(
-            statistics.cashFlow(asked.workspace, asked.listed, asked.filter),
+            statistics.cashFlow(asked.workspace, asked.period, asked.filter),
             // What the phone holds already: not a request.
             statistics.cashFlow(asked.workspace, Period.AllTime, asked.filter),
             heldElsewhere(asked),
@@ -95,7 +57,7 @@ class MonthStatisticsViewModel(
         ),
         ledger.accounts(asked.workspace),
         combine(sync.state, ledger.opened(asked.workspace), everyMinute()) { sync, open, _ -> sync to open },
-        combine(refreshing, stopped, ::Pair),
+        combine(requests.refreshing, stopped, ::Pair),
     ) { pick, (answer, allTime, lastHeld), accounts, (sync, open), (refreshing, why) ->
         monthStatisticsState(
             pick,
@@ -112,7 +74,7 @@ class MonthStatisticsViewModel(
 
     // The latest period the phone holds, where the months this page would list for it are held too.
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun heldElsewhere(asked: AskedMonths): Flow<Period.Dated?> = statistics
+    private fun heldElsewhere(asked: Asked): Flow<Period.Dated?> = statistics
         .lastHeld(asked.workspace, asked.filter)
         .flatMapLatest { held ->
             if (held == null) return@flatMapLatest flowOf(null)
@@ -120,5 +82,3 @@ class MonthStatisticsViewModel(
                 .map { answer -> held.takeIf { answer != null } }
         }
 }
-
-private val LINGER = 5.seconds

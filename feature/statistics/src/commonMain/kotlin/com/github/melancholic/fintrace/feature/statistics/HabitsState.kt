@@ -12,7 +12,6 @@ import com.github.melancholic.fintrace.core.ui.FirstPull
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
-import kotlinx.datetime.yearMonth
 import kotlin.time.Instant
 
 data class HabitsAnswers(
@@ -119,7 +118,6 @@ fun habitsState(
     val allTime = pick.period is Period.AllTime
     val daysOf = pick.period as? Period.Dated ?: Period.Year(shownYear(year, pick.today, first))
     val shown = (daysOf as? Period.Year)?.year?.takeIf { allTime }
-    val counted = accounts.filter { pick.filter.accounts.isEmpty() || it.id in pick.filter.accounts }
     // An earlier year with neither keeps the cards: the arrows are the way back.
     val held = days != null || weekdays != null || (shown != null && shown != pick.today.year)
     val blank = weekdays?.let { it.perDay == null }
@@ -133,26 +131,12 @@ fun habitsState(
         earlier = shown?.takeIf { first == null || it > first }?.let { Period.Year(it - 1) },
         later = shown?.takeIf { it < pick.today.year }?.let { Period.Year(it + 1) },
         withoutRate = withoutRate,
-        noRate = pick.accounts.map { it.currency }.distinct().sorted().takeIf { blank == true },
+        noRate = pick.accountCurrencies.takeIf { blank == true },
         age = age,
-        withoutPending = counted.any { it.balance.waiting > 0 },
+        withoutPending = pick.withoutPending(accounts),
         refreshing = refreshing,
         stopped = stopped,
         instead = insteadOf(pick, accounts, held, answers.lastHeld, stopped, pulling),
-        noEntries = noEntriesOf(pick.period, answers, pulledAt),
+        noEntries = noEntriesOf(pick.period, answers.cashFlow, answers.allTime, alone = true, pulledAt),
     )
-}
-
-// This page does not ask for the cash flow, so one that a pull has overtaken says nothing.
-private fun noEntriesOf(
-    period: Period,
-    answers: HabitsAnswers,
-    pulledAt: Instant?
-): NoEntries? {
-    val cashFlow = answers.cashFlow ?: return null
-    if (!cashFlow.value.empty || (pulledAt != null && cashFlow.at < pulledAt)) return null
-    val first = answers.allTime?.value
-        ?.takeIf { !it.empty && period is Period.Dated && period.last < it.from }
-        ?.from?.yearMonth
-    return NoEntries(first, alone = true)
 }

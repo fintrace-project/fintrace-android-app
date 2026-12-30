@@ -14,31 +14,13 @@ import com.github.melancholic.fintrace.core.domain.Sync
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
-import kotlin.time.Duration.Companion.seconds
-
-private data class AskedHabits(
-    val workspace: WorkspaceId,
-    val period: Period,
-    val filter: StatisticsFilter,
-    val today: LocalDate,
-)
-
-private fun StatisticsPick.asked() = AskedHabits(workspace, period, filter, today)
 
 class HabitsViewModel(
     private val statistics: Statistics,
@@ -47,37 +29,28 @@ class HabitsViewModel(
     private val clock: PhoneClock,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
-    private val shown = MutableStateFlow<StatisticsPick?>(null)
     private val year = saved.getStateFlow<Int?>(YEAR, null)
-    private val pulls = MutableStateFlow(0)
-    private val refreshing = MutableStateFlow(false)
+    private val requests = PageRequests(ledger, sync)
 
-    // Requests run only while this is collected, as StatisticsViewModel's.
     @OptIn(ExperimentalCoroutinesApi::class)
-    val state: StateFlow<HabitsState?> = shown.filterNotNull()
+    val state: StateFlow<HabitsState?> = requests.picks
         .map { it.asked() }
         .distinctUntilChanged()
         .flatMapLatest { asked -> daysOf(asked).map { asked to it } }
         .distinctUntilChanged()
         .flatMapLatest { (asked, daysOf) -> page(asked, daysOf) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(LINGER.inWholeMilliseconds), null)
+        .whileShown(viewModelScope)
 
-    fun show(pick: StatisticsPick?) {
-        shown.value = pick ?: return
-    }
+    fun show(pick: StatisticsPick?) = requests.show(pick)
 
     // Of all time, for this page alone: the tab's period stays.
     fun showYear(year: Int) {
         saved[YEAR] = year
     }
 
-    fun refresh() {
-        sync.request()
-        refreshing.value = true
-        pulls.update { it + 1 }
-    }
+    fun refresh() = requests.refresh()
 
-    private fun daysOf(asked: AskedHabits): Flow<Period.Dated> = when (val period = asked.period) {
+    private fun daysOf(asked: Asked): Flow<Period.Dated> = when (val period = asked.period) {
         is Period.Dated -> flowOf(period)
 
         Period.AllTime -> combine(year, allTime(asked)) { chosen, all ->
@@ -85,38 +58,26 @@ class HabitsViewModel(
         }
     }
 
-    private fun allTime(asked: AskedHabits) = statistics.cashFlow(asked.workspace, Period.AllTime, asked.filter)
+    private fun allTime(asked: Asked) = statistics.cashFlow(asked.workspace, Period.AllTime, asked.filter)
 
-    private fun page(asked: AskedHabits, daysOf: Period.Dated): Flow<HabitsState> = channelFlow {
-        val stopped = MutableStateFlow<Stopped?>(null)
-        launch {
-            keepFetched(
-                ledger.pulledAt(asked.workspace),
-                pulls,
-                sync,
-                ask = {
-                    val charts = setOf(Chart.Days(daysOf), Chart.Weekdays(asked.period))
-                    statistics.refresh(asked.workspace, asked.filter, charts)
-                },
-                ended = { why ->
-                    stopped.value = why
-                    refreshing.value = false
-                },
-            )
-        }
-        content(asked, daysOf, stopped).collect { send(it) }
-    }
+    private fun page(asked: Asked, daysOf: Period.Dated): Flow<HabitsState> = requests.page(
+        asked.workspace,
+        ask = {
+            val charts = setOf(Chart.Days(daysOf), Chart.Weekdays(asked.period))
+            statistics.refresh(asked.workspace, asked.filter, charts)
+        },
+    ) { stopped -> content(asked, daysOf, stopped) }
 
     private fun content(
-        asked: AskedHabits,
+        asked: Asked,
         daysOf: Period.Dated,
         stopped: Flow<Stopped?>
     ): Flow<HabitsState> = combine(
-        shown.filterNotNull().filter { it.asked() == asked },
+        requests.picks.filter { it.asked() == asked },
         answers(asked, daysOf),
         ledger.accounts(asked.workspace),
         combine(sync.state, ledger.opened(asked.workspace), everyMinute()) { sync, open, _ -> sync to open },
-        combine(refreshing, stopped, ::Pair),
+        combine(requests.refreshing, stopped, ::Pair),
     ) { pick, answers, accounts, (sync, open), (refreshing, why) ->
         val fetched = listOfNotNull(answers.days?.at, answers.weekdays?.at)
         habitsState(
@@ -132,7 +93,7 @@ class HabitsViewModel(
         )
     }
 
-    private fun answers(asked: AskedHabits, daysOf: Period.Dated): Flow<HabitsAnswers> {
+    private fun answers(asked: Asked, daysOf: Period.Dated): Flow<HabitsAnswers> {
         val (workspace, period, filter) = asked
         return combine(
             statistics.days(workspace, daysOf, filter),
@@ -156,4 +117,3 @@ class HabitsViewModel(
 }
 
 private const val YEAR = "habitsStatisticsYear"
-private val LINGER = 5.seconds

@@ -28,6 +28,14 @@ data class StatisticsPick(
         get() = filter.currency?.takeIf { chosen -> accounts.any { it.currency == chosen } } ?: defaultCurrency
 }
 
+// Whether an entry still queued is missing from the picked accounts' figures.
+internal fun StatisticsPick.withoutPending(all: List<Account>): Boolean =
+    all.any { (filter.accounts.isEmpty() || it.id in filter.accounts) && it.balance.waiting > 0 }
+
+// What to offer instead where nothing has a rate: the accounts of one currency.
+internal val StatisticsPick.accountCurrencies: List<String>
+    get() = accounts.map { it.currency }.distinct().sorted()
+
 // The workspace's own first. Empty where the picked accounts share a currency, which core:data then uses.
 internal fun currencyChoices(
     accounts: List<Account>,

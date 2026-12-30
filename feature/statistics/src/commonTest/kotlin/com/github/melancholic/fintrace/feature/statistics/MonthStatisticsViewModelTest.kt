@@ -205,6 +205,16 @@ class MonthStatisticsViewModelTest {
     }
 
     @Test
+    fun `no rate for the total left over is no rate, whatever the sides say`() = runTest {
+        val statistics = Changed(world.statistics) { _, flow -> flow.copy(total = flow.total.copy(net = null)) }
+        val model = model(statistics = statistics)
+
+        model.show(world.pick(Period.Year(2026)))
+
+        assertNotNull(model.page.noRate)
+    }
+
+    @Test
     fun `a year not on the phone offers a period whose year is`() = runTest {
         val statistics = Offline(world.statistics, held = setOf(Period.Year(2026)), last = DECEMBER)
         val model = model(statistics = statistics)

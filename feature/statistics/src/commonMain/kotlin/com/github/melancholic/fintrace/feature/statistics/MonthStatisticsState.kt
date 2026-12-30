@@ -50,20 +50,18 @@ fun monthStatisticsState(
 ): MonthStatisticsState {
     val listed = listedPeriod(pick.period)
     val flow = answer?.value
-    val blank = flow?.total?.let { it.income == null && it.expenses == null && it.net == null }
+    val blank = flow != null && flow.total.net == null
     return MonthStatisticsState(
         pick = pick,
         listed = listed,
         figures = flow?.let { MonthFigures(it.currency, rowsOf(it, listed, allTime?.value)) },
         withoutRate = flow?.withoutRate.orEmpty(),
-        noRate = pick.accounts.map { it.currency }.distinct().sorted().takeIf { blank == true },
+        noRate = pick.accountCurrencies.takeIf { blank },
         age = age,
-        withoutPending = accounts.any {
-            (pick.filter.accounts.isEmpty() || it.id in pick.filter.accounts) && it.balance.waiting > 0
-        },
+        withoutPending = pick.withoutPending(accounts),
         refreshing = refreshing,
         instead = insteadOf(pick, accounts, answer != null, lastHeld, stopped, pulling),
-        noEntries = noEntriesOf(listed, HeldAnswers(answer, null, null, null, null, null, allTime)),
+        noEntries = noEntriesOf(listed, answer, allTime, alone = true),
     )
 }
 
