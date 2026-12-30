@@ -9,9 +9,12 @@ import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.PhoneClock
 import com.github.melancholic.fintrace.core.domain.Statistics
 import com.github.melancholic.fintrace.core.domain.StatisticsFilter
+import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.domain.Sync
 import com.github.melancholic.fintrace.core.domain.SyncState
+import com.github.melancholic.fintrace.core.domain.Workspace
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
+import com.github.melancholic.fintrace.core.ui.firstPull
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -86,23 +90,41 @@ class StatisticsViewModel(
     }
 
     private fun page(asked: Asked): Flow<StatisticsState> = channelFlow {
+        // Why the last refresh left something out; null too until the first has ended.
+        val stopped = MutableStateFlow<Stopped?>(null)
         launch {
             combine(pulledAt(asked.workspace), pulls, ::Pair).distinctUntilChanged().collectLatest {
-                statistics.refresh(asked.workspace, asked.filter, chartsOf(asked.period))
-                refreshing.value = false
+                do {
+                    // Taken before asking: a pass may end while Core is being asked.
+                    val passed = sync.state.value.lastPassAt
+                    val why = statistics.refresh(asked.workspace, asked.filter, chartsOf(asked.period))
+                    stopped.value = why
+                    refreshing.value = false
+                    // A pass since means Core is reached again, also one that found nothing new.
+                    if (why != null) sync.state.first { it.lastPassAt != passed }
+                } while (why != null)
             }
         }
-        content(asked).collect { send(it) }
+        content(asked, stopped).collect { send(it) }
     }
 
-    private fun content(asked: Asked): Flow<StatisticsState> = combine(
+    private fun content(asked: Asked, stopped: Flow<Stopped?>): Flow<StatisticsState> = combine(
         shown.filterNotNull().filter { it.asked() == asked },
         answers(asked),
         combine(ledger.categories(asked.workspace), ledger.accounts(asked.workspace), ::Pair),
-        combine(sync.state, pulledAt(asked.workspace), everyMinute()) { sync, pulledAt, _ -> sync to pulledAt },
-        refreshing,
-    ) { pick, answers, (categories, accounts), (sync, pulledAt), refreshing ->
-        statisticsState(pick, answers, categories, accounts, ageOf(answers, sync, pulledAt, asked.today), refreshing)
+        combine(sync.state, opened(asked.workspace), everyMinute()) { sync, open, _ -> sync to open },
+        combine(refreshing, stopped, ::Pair),
+    ) { pick, answers, (categories, accounts), (sync, open), (refreshing, why) ->
+        statisticsState(
+            pick,
+            answers,
+            categories,
+            accounts,
+            ageOf(answers, sync, open?.pulledAt, asked.today),
+            refreshing,
+            why,
+            open?.takeIf { it.pulledAt == null }?.let { firstPull(it.status, sync) },
+        )
     }
 
     private fun answers(asked: Asked): Flow<HeldAnswers> {
@@ -120,13 +142,18 @@ class StatisticsViewModel(
                 statistics.weekdays(workspace, period, filter),
                 ::Triple,
             ),
-        ) { (cashFlow, sixMonths, balance), (categories, accounts, weekdays) ->
-            HeldAnswers(cashFlow, sixMonths, balance, categories, accounts, weekdays)
+            // What the phone holds already: neither is a request.
+            combine(statistics.cashFlow(workspace, Period.AllTime, filter), statistics.lastHeld(workspace, filter), ::Pair),
+        ) { (cashFlow, sixMonths, balance), (categories, accounts, weekdays), (allTime, lastHeld) ->
+            HeldAnswers(cashFlow, sixMonths, balance, categories, accounts, weekdays, allTime, lastHeld)
         }
     }
 
-    private fun pulledAt(workspace: WorkspaceId): Flow<Instant?> = ledger.openWorkspace()
-        .map { open -> open?.takeIf { it.id == workspace }?.pulledAt }
+    private fun opened(workspace: WorkspaceId): Flow<Workspace?> = ledger.openWorkspace()
+        .map { open -> open?.takeIf { it.id == workspace } }
+
+    private fun pulledAt(workspace: WorkspaceId): Flow<Instant?> = opened(workspace)
+        .map { it?.pulledAt }
         .distinctUntilChanged()
 
     // The oldest answer's, while any of them may be behind.

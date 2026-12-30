@@ -34,13 +34,11 @@ import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.StatisticsFilter
 import com.github.melancholic.fintrace.core.ui.FintraceIcons
 import com.github.melancholic.fintrace.core.ui.Pill
-import com.github.melancholic.fintrace.core.ui.formatMonth
 import com.github.melancholic.fintrace.feature.statistics.resources.Res
 import com.github.melancholic.fintrace.feature.statistics.resources.pick_accounts_all
 import com.github.melancholic.fintrace.feature.statistics.resources.pick_accounts_change
 import com.github.melancholic.fintrace.feature.statistics.resources.pick_accounts_count
 import com.github.melancholic.fintrace.feature.statistics.resources.pick_accounts_gone
-import com.github.melancholic.fintrace.feature.statistics.resources.pick_all_time
 import com.github.melancholic.fintrace.feature.statistics.resources.pick_month_after
 import com.github.melancholic.fintrace.feature.statistics.resources.pick_month_before
 import com.github.melancholic.fintrace.feature.statistics.resources.pick_period_change
@@ -96,11 +94,7 @@ private fun PeriodBar(
     onOpen: () -> Unit
 ) {
     val year = pick.period is Period.Year
-    val name = when (val period = pick.period) {
-        is Period.Month -> formatMonth(period.month)
-        is Period.Year -> period.year.toString()
-        Period.AllTime -> stringResource(Res.string.pick_all_time)
-    }
+    val name = periodName(pick.period)
     val change = stringResource(Res.string.pick_period_change)
     Surface(Modifier.fillMaxWidth(), shape = CircleShape) {
         Row(verticalAlignment = Alignment.CenterVertically) {

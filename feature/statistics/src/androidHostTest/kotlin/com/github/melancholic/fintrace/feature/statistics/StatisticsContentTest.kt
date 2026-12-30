@@ -17,18 +17,24 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.github.melancholic.fintrace.core.domain.AccountId
 import com.github.melancholic.fintrace.core.domain.Amount
 import com.github.melancholic.fintrace.core.domain.Kind
 import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.Ratio
 import com.github.melancholic.fintrace.core.domain.StatisticsFilter
+import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.fakes.FakeWorld
 import com.github.melancholic.fintrace.core.fakes.Scenario
 import com.github.melancholic.fintrace.core.ui.FintraceTheme
+import com.github.melancholic.fintrace.core.ui.FirstPull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.YearMonth
@@ -43,8 +49,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 private val JANUARY = Period.Month(YearMonth(2027, 1))
+private val FEBRUARY = Period.Month(YearMonth(2027, 2))
+private val JULY = Period.Month(YearMonth(2026, 7))
 
 // The page as the fakes answer it, for one scenario and pick.
 private fun stateOf(
@@ -80,6 +89,7 @@ class StatisticsContentTest {
     private var state by mutableStateOf<StatisticsState?>(null)
     private val periods = mutableListOf<Period>()
     private val filters = mutableListOf<StatisticsFilter>()
+    private var refreshes = 0
 
     @Before
     fun registerActivity() {
@@ -91,7 +101,7 @@ class StatisticsContentTest {
         state = shown
         setContent {
             FintraceTheme {
-                StatisticsContent(state, links, onPeriod = { periods += it }, onFilter = { filters += it }, onRefresh = {})
+                StatisticsContent(state, links, onPeriod = { periods += it }, onFilter = { filters += it }, onRefresh = { refreshes++ })
             }
         }
     }
@@ -252,7 +262,151 @@ class StatisticsContentTest {
 
         onAllNodesWithTag(PLACEHOLDER).assertCountEquals(3)
         onNodeWithText("Top expenses").assertExists()
-        assertEquals(0, texts("By weekday") + spoken("Left over,"))
+        assertEquals(0, texts("By weekday") + spoken("Left over, €"))
+    }
+
+    private fun notHeld(why: Stopped = Stopped.Offline, goTo: Period.Dated? = JANUARY) =
+        stateOf(period = FEBRUARY).copy(instead = Instead.NotHeld(why, goTo), stopped = why)
+
+    @Test
+    fun `a period not on the phone says so in place of the cards, and leads to one that is`() = runComposeUiTest {
+        page(notHeld())
+
+        onNodeWithText("February 2027 is not on the phone").assertExists()
+        onNodeWithText("Statistics are counted on the server. A period you have opened before can be read offline.").assertExists()
+        onAllNodesWithTag(PLACEHOLDER).assertCountEquals(0)
+        assertEquals(0, texts("Top expenses") + texts("Offline"))
+
+        tap("Go to January 2027")
+
+        assertEquals(listOf<Period>(JANUARY), periods)
+    }
+
+    @Test
+    fun `with no period on the phone there is no button to go to one`() = runComposeUiTest {
+        page(notHeld(goTo = null))
+
+        assertEquals(0, texts("Go to"))
+    }
+
+    @Test
+    fun `a reason other than the network is said as the status line says it`() = runComposeUiTest {
+        page(notHeld(Stopped.SignInNeeded))
+        onNodeWithText("Sign in again to sync").assertExists()
+
+        state = notHeld(Stopped.Unavailable(503))
+        onNodeWithText("fintrace does not answer").assertExists()
+
+        state = notHeld(Stopped.Until(Instant.parse("2027-02-03T09:00:00Z")))
+        onNodeWithText("Waiting for the clock").assertExists()
+    }
+
+    @Test
+    fun `a period with nothing at all in it says where the entries begin, and shows no card`() = runComposeUiTest {
+        page(stateOf(period = JULY).copy(noEntries = NoEntries(YearMonth(2026, 8), alone = true)))
+
+        onNodeWithText("Nothing in July 2026").assertExists()
+        onNodeWithText("No income or expenses in this period. The first are from August 2026.").assertExists()
+        assertEquals(0, texts("Balance") + texts("Top expenses") + texts("By weekday"))
+    }
+
+    @Test
+    fun `a pull refreshes also where a message stands in place of the cards`() = runComposeUiTest {
+        val gone = stateOf().let {
+            it.copy(pick = it.pick.copy(filter = StatisticsFilter(setOf(AccountId("gone")))), instead = Instead.AccountsGone)
+        }
+        val pages = listOf(
+            notHeld(),
+            stateOf(period = JULY).copy(noEntries = NoEntries(null, alone = true)),
+            stateOf().copy(instead = Instead.NoAccounts),
+            gone,
+        )
+        page(pages.first())
+
+        pages.forEachIndexed { index, shown ->
+            state = shown
+            waitForIdle()
+            onRoot().performTouchInput { swipeDown(startY = centerY, endY = bottom) }
+            waitForIdle()
+
+            assertEquals(index + 1, refreshes, "page $index")
+        }
+    }
+
+    @Test
+    fun `without all time on the phone the first entries are not named`() = runComposeUiTest {
+        page(stateOf(period = JULY).copy(noEntries = NoEntries(null, alone = true)))
+
+        onNodeWithText("No income or expenses in this period.").assertExists()
+        assertEquals(0, texts("The first are"))
+    }
+
+    @Test
+    fun `all time without income or expenses says so`() = runComposeUiTest {
+        page(stateOf(period = Period.AllTime).copy(noEntries = NoEntries(null, alone = true)))
+
+        onNodeWithText("Nothing yet").assertExists()
+        onNodeWithText("No income or expenses yet.").assertExists()
+    }
+
+    @Test
+    fun `a period with money and no entries keeps the balance and the accounts`() = runComposeUiTest {
+        page(stateOf().copy(noEntries = NoEntries(null, alone = false)))
+
+        onNodeWithText("Nothing in January 2027").assertExists()
+        onNodeWithText("Balance").assertExists()
+        onNodeWithText("Cash flow").assertExists()
+        onNodeWithText("Accounts on 31 Jan").assertExists()
+        assertEquals(0, texts("Top expenses") + texts("By weekday") + spoken("Left over,"))
+    }
+
+    @Test
+    fun `a card not held when the rest are says so in a line`() = runComposeUiTest {
+        page(stateOf().copy(cashFlow = null, balance = null, weekdays = null, stopped = Stopped.Offline))
+
+        onAllNodesWithTag(PLACEHOLDER).assertCountEquals(0)
+        onAllNodesWithText("Not on the phone").assertCountEquals(3)
+        listOf("Left over", "Balance", "By weekday", "Top expenses").forEach { onNodeWithText(it).assertExists() }
+        assertEquals(0, texts("Offline"))
+    }
+
+    @Test
+    fun `a card not held for another reason than the network says it once`() = runComposeUiTest {
+        page(stateOf().copy(balance = null, weekdays = null, stopped = Stopped.SignInNeeded))
+
+        onAllNodesWithText("Sign in again to sync").assertCountEquals(1)
+    }
+
+    @Test
+    fun `a card being fetched is read as loading`() = runComposeUiTest {
+        page(stateOf().copy(cashFlow = null, sixMonths = null, balance = null, expenses = null, accounts = null, weekdays = null))
+
+        listOf("Left over", "Balance", "Cash flow", "Top expenses", "Accounts", "By weekday").forEach { says("$it, loading") }
+    }
+
+    @Test
+    fun `a workspace still being fetched says what the overview says`() = runComposeUiTest {
+        page(stateOf().copy(instead = Instead.Pulling(FirstPull.OFFLINE)))
+
+        onNodeWithText("Connect once to begin").assertExists()
+        onAllNodesWithTag(PLACEHOLDER).assertCountEquals(0)
+
+        tap("Try again")
+
+        assertEquals(1, refreshes)
+    }
+
+    @Test
+    fun `a workspace without accounts, or with the picked ones gone, says what to do`() = runComposeUiTest {
+        page(stateOf().copy(instead = Instead.NoAccounts))
+        onNodeWithText("No accounts yet").assertExists()
+        onNodeWithText("Statistics start with an account. Add one on the Accounts tab.").assertExists()
+
+        val gone = StatisticsFilter(setOf(AccountId("gone")))
+        state = stateOf().let { it.copy(pick = it.pick.copy(filter = gone), instead = Instead.AccountsGone) }
+        onNodeWithText("These accounts are gone").assertExists()
+        onNodeWithText("Choose other accounts above.").assertExists()
+        onNodeWithText("Choose accounts").assertExists()
     }
 
     @Test

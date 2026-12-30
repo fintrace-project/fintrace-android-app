@@ -27,12 +27,25 @@ private fun OlderCore() = Statistics(Scenario.STATISTICS_OLDER_CORE)
 @Composable
 private fun NoRate() = Statistics(Scenario.STATISTICS_NO_RATE)
 
-// January 2027, the mocks' month.
+@PreviewLightDark
 @Composable
-private fun Statistics(scenario: Scenario, filter: StatisticsFilter = StatisticsFilter()) = Preview(
+private fun NotHeld() = Statistics(Scenario.STATISTICS_OFFLINE, YearMonth(2027, 2))
+
+@PreviewFontScale
+@Composable
+private fun PartlyHeld() = Statistics(Scenario.STATISTICS_OFFLINE, YearMonth(2026, 12))
+
+@PreviewLightDark
+@Composable
+private fun Nothing() = Statistics(Scenario.STATISTICS, YearMonth(2026, 7))
+
+// January 2027, the mocks' month, unless said.
+@Composable
+private fun Statistics(scenario: Scenario, month: YearMonth = YearMonth(2027, 1)) = Preview(
     scenario,
     read = { workspace ->
-        val period = Period.Month(YearMonth(2027, 1))
+        val period = Period.Month(month)
+        val filter = StatisticsFilter()
         val accounts = ledger.accounts(workspace).first()
         val currency = ledger.openWorkspace().first()!!.defaultCurrency
         statisticsState(
@@ -44,9 +57,12 @@ private fun Statistics(scenario: Scenario, filter: StatisticsFilter = Statistics
                 statistics.categories(workspace, period, Kind.EXPENSE, filter).first(),
                 statistics.accounts(workspace, period, filter).first(),
                 statistics.weekdays(workspace, period, filter).first(),
+                statistics.cashFlow(workspace, Period.AllTime, filter).first(),
+                statistics.lastHeld(workspace, filter).first(),
             ),
             ledger.categories(workspace).first(),
             accounts,
+            stopped = sync.state.value.stopped,
         )
     },
     page = { StatisticsContent(it, StatisticsLinks(), onPeriod = {}, onFilter = {}, onRefresh = {}) },

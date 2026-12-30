@@ -48,6 +48,7 @@ import com.github.melancholic.fintrace.feature.statistics.resources.by_weekday
 import com.github.melancholic.fintrace.feature.statistics.resources.chart_no_rate
 import com.github.melancholic.fintrace.feature.statistics.resources.habits
 import com.github.melancholic.fintrace.feature.statistics.resources.pick_account_archived
+import com.github.melancholic.fintrace.feature.statistics.resources.pick_accounts
 import com.github.melancholic.fintrace.feature.statistics.resources.see_all
 import com.github.melancholic.fintrace.feature.statistics.resources.top_expenses
 import com.github.melancholic.fintrace.feature.statistics.resources.top_expenses_none
@@ -89,8 +90,12 @@ private fun Name(text: String) {
 }
 
 @Composable
-internal fun ExpensesCardView(card: ExpensesCard?, onAll: (() -> Unit)?) {
-    if (card == null) return Placeholder(220.dp)
+internal fun ExpensesCardView(
+    card: ExpensesCard?,
+    ended: Boolean,
+    onAll: (() -> Unit)?
+) {
+    if (card == null) return Absent(stringResource(Res.string.top_expenses), 220.dp, ended)
     StatisticsCard(stringResource(Res.string.top_expenses), stringResource(Res.string.see_all), onAll) {
         if (card.rows.isEmpty()) {
             Text(stringResource(Res.string.top_expenses_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -139,9 +144,10 @@ private fun ExpenseLine(row: ExpenseRow, currency: String) {
 internal fun AccountsCardView(
     card: AccountsCard?,
     today: LocalDate,
+    ended: Boolean,
     onAll: (() -> Unit)?
 ) {
-    if (card == null) return Placeholder(200.dp)
+    if (card == null) return Absent(stringResource(Res.string.pick_accounts), 200.dp, ended)
     val title = stringResource(Res.string.accounts_on, formatDate(card.asOf, today))
     StatisticsCard(title, stringResource(Res.string.see_all), onAll) {
         card.rows.forEach { AccountLine(it) }
@@ -176,8 +182,12 @@ private fun AccountLine(row: AccountRow) {
 }
 
 @Composable
-internal fun WeekdaysCard(averages: WeekdayAverages?, onHabits: (() -> Unit)?) {
-    if (averages == null) return Placeholder(340.dp)
+internal fun WeekdaysCard(
+    averages: WeekdayAverages?,
+    ended: Boolean,
+    onHabits: (() -> Unit)?
+) {
+    if (averages == null) return Absent(stringResource(Res.string.by_weekday), 340.dp, ended)
     // A weekday the period has not had yet has no average.
     val had = averages.weekdays.filter { it.days > 0 }
     val most = had.mapNotNull { it.average }.maxOrNull()?.takeIf { it > Amount(0) }
