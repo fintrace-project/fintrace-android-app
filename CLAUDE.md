@@ -38,7 +38,7 @@ Compose Multiplatform 1.13.0 (Material 3), AGP 9.5.3, Gradle 9.9.4 on a JDK 21 d
   regardless, signing out itself, cannot run in a `viewModelScope`.
 - `core:data`: `queued_write` is only altered, never dropped. A write's `@SerialName` and fields are permanent: a
   changed shape raises `WRITE_FORMAT` and adds a step and a fixture.
-- An amount is drawn by `MoneyText` or `BalanceText` alone.
+- An amount is drawn by `MoneyText` or `BalanceText` alone, but for a chart's axis: `formatAxisAmount`.
 
 ## The fakes
 
@@ -77,7 +77,7 @@ and 429 aside), `NoVerdict` for any other answer that is not a success.
 ## Rules
 
 - Tests first, in `commonTest`.
-- An amount never passes through `Double`.
+- An amount never passes through `Double`, nor `Float` but in the charts' `position`, for a place on the screen.
 - No money arithmetic beyond the balance estimate of pending writes (design record §3.7).
 - No real financial data in fixtures or screenshots.
 - Texts live in `composeResources/values/strings.xml` of the module that shows them; only the launcher label
