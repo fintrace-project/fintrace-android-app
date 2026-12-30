@@ -176,7 +176,7 @@ internal fun insteadOf(
     else -> null
 }
 
-private fun noEntriesOf(period: Period, answers: HeldAnswers): NoEntries? {
+internal fun noEntriesOf(period: Period, answers: HeldAnswers): NoEntries? {
     if (answers.cashFlow?.value?.empty != true) return null
     val first = answers.allTime?.value
         ?.takeIf { !it.empty && period is Period.Dated && period.last < it.from }
