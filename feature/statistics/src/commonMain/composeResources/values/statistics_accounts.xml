@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_statistics_title">Accounts</string>
+    <string name="account_statistics_on">On %1$s</string>
+    <string name="account_statistics_change_since">Change since %1$s</string>
+    <string name="account_statistics_change_all_time">Change over all time</string>
+    <string name="account_statistics_by_currency">By currency</string>
+    <string name="account_statistics_rates">At the rates of the period's end</string>
+</resources>
