@@ -190,22 +190,22 @@ class StatisticsCacheTest {
         val pulled = Instant.parse("2027-02-03T10:00:00Z")
         workspace(pulled.epochSeconds * 1_000_000)
 
-        keep(request(), at = pulled)
-        assertTrue(fresh())
-
         keep(request(), at = Instant.fromEpochSeconds(pulled.epochSeconds - 1, 999_999_000))
         assertFalse(fresh())
+
+        keep(request(), at = pulled)
+        assertTrue(fresh())
     }
 
     @Test
     fun `an answer of yesterday is not fresh`() {
         workspace(pulledAt = null)
 
-        keep(request(), at = Instant.parse("2027-02-03T00:00:00Z"))
-        assertTrue(fresh())
-
         keep(request(), at = Instant.parse("2027-02-02T23:59:59Z"))
         assertFalse(fresh())
+
+        keep(request(), at = Instant.parse("2027-02-03T00:00:00Z"))
+        assertTrue(fresh())
     }
 
     @Test

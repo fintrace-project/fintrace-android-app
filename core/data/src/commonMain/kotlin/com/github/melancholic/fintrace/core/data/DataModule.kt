@@ -49,7 +49,12 @@ val dataModule: Module = module {
     }
     single { BackgroundReplay(get(), get()) }
     single { StatisticsCache(get()) }
-    single<Statistics> { LocalStatistics(get(), get(), get<PhoneClock>().today) }
+    single {
+        val zone = { TimeZoneContext.System.currentTimeZone().id }
+        val engine = get<CoreEngine>().engine
+        StatisticsFetch(get(), get(), get(), get(), engine, zone, get())
+    }
+    single<Statistics> { LocalStatistics(get(), get(), get<PhoneClock>().today, get<StatisticsFetch>()::refresh) }
     single<LocalData> { DeviceData(get()) }
     single { NewWorkspaces() }
     single<WorkspaceCreation> {

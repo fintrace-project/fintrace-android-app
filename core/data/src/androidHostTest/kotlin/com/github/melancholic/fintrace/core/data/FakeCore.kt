@@ -10,6 +10,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
+import java.util.concurrent.CopyOnWriteArrayList
 
 internal const val MOMENT = "2027-02-03T09:00:00+02:00"
 private const val RECORDED = "2027-02-03T07:00:00Z"
@@ -124,7 +125,7 @@ internal class FakeWorkspace(
 internal class FakeCore {
     var user = USER
     val workspaces = mutableListOf(FakeWorkspace("w1"))
-    val requests = mutableListOf<HttpRequestData>()
+    val requests = CopyOnWriteArrayList<HttpRequestData>()
 
     // Answers in place of Core, when not null.
     var instead: (suspend MockRequestHandleScope.(Int, HttpRequestData) -> HttpResponseData?)? = null

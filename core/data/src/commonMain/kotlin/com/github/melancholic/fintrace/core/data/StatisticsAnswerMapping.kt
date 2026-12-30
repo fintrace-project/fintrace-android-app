@@ -17,6 +17,7 @@ import com.github.melancholic.fintrace.core.domain.BalanceHistory
 import com.github.melancholic.fintrace.core.domain.CashFlow
 import com.github.melancholic.fintrace.core.domain.CategoryId
 import com.github.melancholic.fintrace.core.domain.CategoryTotals
+import com.github.melancholic.fintrace.core.domain.Chart
 import com.github.melancholic.fintrace.core.domain.DailySpending
 import com.github.melancholic.fintrace.core.domain.Flows
 import com.github.melancholic.fintrace.core.domain.Money
@@ -33,6 +34,15 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 // Core's bodies as the screens' answers. Each throws for a body this version cannot read.
+
+internal fun Chart.reader(): (String, Asking) -> Any = when (this) {
+    is Chart.CashFlow, is Chart.SixMonths -> ::readCashFlow
+    is Chart.Days -> ::readDays
+    is Chart.Balance -> ::readBalance
+    is Chart.Categories -> ::readCategories
+    is Chart.Accounts -> ::readAccounts
+    is Chart.Weekdays -> ::readWeekdays
+}
 
 private val ZERO = Amount(0)
 

@@ -12,7 +12,6 @@ import com.github.melancholic.fintrace.core.domain.Money
 import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.Statistics
 import com.github.melancholic.fintrace.core.domain.StatisticsFilter
-import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.domain.Totals
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,6 +54,7 @@ internal class LocalStatistics(
     private val store: LocalStore,
     private val cache: StatisticsCache,
     private val today: StateFlow<LocalDate>,
+    private val refresher: StatisticsRefresh,
 ) : Statistics {
     override fun totals(workspace: WorkspaceId): Flow<Fetched<Totals>?> = store.watch<Fetched<Totals>?>(null) {
         cachedAnswerQueries.latest(workspace.value, "$TOTALS%").executeAsOneOrNull()?.let {
@@ -127,5 +127,5 @@ internal class LocalStatistics(
         workspace: WorkspaceId,
         filter: StatisticsFilter,
         charts: Set<Chart>
-    ) = Stopped.Failed
+    ) = refresher.refresh(workspace, filter, charts)
 }
