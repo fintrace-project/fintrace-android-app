@@ -52,6 +52,9 @@ internal data class AccountRoute(
 @Serializable
 internal data object CategoryStatisticsRoute
 
+@Serializable
+internal data object HabitsRoute
+
 // Full screen, without the bar
 @Serializable
 internal data class EntryFormRoute(

@@ -52,6 +52,7 @@ import com.github.melancholic.fintrace.feature.settings.ConnectionScreen
 import com.github.melancholic.fintrace.feature.settings.SettingsScreen
 import com.github.melancholic.fintrace.feature.settings.WelcomeScreen
 import com.github.melancholic.fintrace.feature.statistics.CategoryStatisticsScreen
+import com.github.melancholic.fintrace.feature.statistics.HabitsScreen
 import com.github.melancholic.fintrace.feature.statistics.StatisticsLinks
 import com.github.melancholic.fintrace.feature.statistics.StatisticsScreen
 import org.koin.compose.koinInject
@@ -129,11 +130,20 @@ internal fun Pages(
                 // The tab's graph, so that every statistics page shares one period and filter.
                 StatisticsScreen(
                     pickOwner = remember(entry) { navigation.getBackStackEntry(StatisticsTab) },
-                    links = StatisticsLinks(categories = { navigation.openForm(CategoryStatisticsRoute) }),
+                    links = StatisticsLinks(
+                        categories = { navigation.openForm(CategoryStatisticsRoute) },
+                        habits = { navigation.openForm(HabitsRoute) },
+                    ),
                 )
             }
             composable<CategoryStatisticsRoute> { entry ->
                 CategoryStatisticsScreen(
+                    pickOwner = remember(entry) { navigation.getBackStackEntry(StatisticsTab) },
+                    onBack = { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() },
+                )
+            }
+            composable<HabitsRoute> { entry ->
+                HabitsScreen(
                     pickOwner = remember(entry) { navigation.getBackStackEntry(StatisticsTab) },
                     onBack = { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() },
                 )

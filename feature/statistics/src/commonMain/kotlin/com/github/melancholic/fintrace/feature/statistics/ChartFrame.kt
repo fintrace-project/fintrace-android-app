@@ -111,7 +111,7 @@ internal fun ChartFrame(
 // A tap, or a slide once it is clearly sideways: Compose's own drag detector looks at one axis alone, and would take a
 // quick vertical flick with some sideways drift from the page.
 @Composable
-private fun Modifier.pickedByTouch(
+internal fun Modifier.pickedByTouch(
     items: Int,
     onSelect: (Int) -> Unit,
     itemAt: (Float, Size) -> Int
@@ -149,7 +149,7 @@ private fun Modifier.pickedByTouch(
     }
 }
 
-private fun Modifier.adjustable(
+internal fun Modifier.adjustable(
     reading: Reading.Adjustable,
     items: Int,
     selected: Int?,
