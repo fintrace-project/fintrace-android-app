@@ -83,7 +83,7 @@ internal class Phone : AutoCloseable {
     }
     val cache = StatisticsCache(store, time, { TimeZone.of("Europe/Helsinki") })
     val permits = Semaphore(4)
-    private val fetch =
+    val fetch =
         StatisticsFetch(store, session, tokens, connection, core.engine, { "Europe/Helsinki" }, cache, permits)
     val statistics = LocalStatistics(store, cache, clock.today, fetch::refresh)
     val ledger = LocalLedger(store, clock, time)

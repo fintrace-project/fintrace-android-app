@@ -60,7 +60,7 @@ private val SUMMARY = setOf(
 
 private fun HttpRequestData.endpoint() = url.encodedPath.substringAfter("/statistics/")
 
-private fun body(request: HttpRequestData) = when (request.endpoint()) {
+internal fun statisticsBody(request: HttpRequestData) = when (request.endpoint()) {
     "cashflow" -> CASH_FLOW
     "balances/series" -> SERIES
     "categories/totals" -> CATEGORIES
@@ -87,7 +87,7 @@ class StatisticsFetchTest {
         phone.core.requests.clear()
         phone.core.instead = { _, request ->
             if ("/statistics/" in request.url.encodedPath) {
-                instead(request) ?: with(phone.core) { answered(body(request)) }
+                instead(request) ?: with(phone.core) { answered(statisticsBody(request)) }
             } else {
                 null
             }
