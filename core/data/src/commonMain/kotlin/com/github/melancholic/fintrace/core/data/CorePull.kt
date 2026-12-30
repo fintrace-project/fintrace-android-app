@@ -41,7 +41,7 @@ private class Halt(
     val why: Stopped,
 ) : Exception("The pass stopped")
 
-private fun halting(e: Exception): Stopped? = when (e) {
+internal fun halting(e: Exception): Stopped? = when (e) {
     is Halt -> {
         e.why
     }

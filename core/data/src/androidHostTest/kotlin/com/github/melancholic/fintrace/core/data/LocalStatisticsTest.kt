@@ -35,7 +35,7 @@ class LocalStatisticsTest {
     private val files = TestFiles()
     private val scope = CoroutineScope(Dispatchers.Default)
     private val store = LocalStore(files, TestSession(), scope)
-    private val statistics = LocalStatistics(store, StatisticsCache(store), MutableStateFlow(LocalDate(2027, 2, 3)))
+    private val statistics = LocalStatistics(store, StatisticsCache(store), MutableStateFlow(LocalDate(2027, 2, 3))) { _, _, _ -> null }
 
     @AfterTest
     fun close() {

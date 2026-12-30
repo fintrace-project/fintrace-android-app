@@ -44,4 +44,4 @@ deleteById:
 DELETE FROM workspace WHERE id = ?;
 
 byId:
-SELECT default_currency, pulled_at FROM workspace WHERE id = ?;
+SELECT default_currency, pulled_at, gone FROM workspace WHERE id = ?;

@@ -78,7 +78,7 @@ class StatisticsAnswersTest {
     private val scope = CoroutineScope(Dispatchers.Default)
     private val store = LocalStore(files, TestSession(), scope)
     private val cache = StatisticsCache(store)
-    private val statistics = LocalStatistics(store, cache, MutableStateFlow(TODAY))
+    private val statistics = LocalStatistics(store, cache, MutableStateFlow(TODAY)) { _, _, _ -> null }
 
     @AfterTest
     fun close() {

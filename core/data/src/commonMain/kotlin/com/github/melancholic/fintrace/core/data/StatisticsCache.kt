@@ -144,20 +144,35 @@ internal class StatisticsCache(
     private val zone: () -> TimeZone = { TimeZoneContext.System.currentTimeZone() },
     private val parsing: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    // False for a body too large to read back: the one held stays. `fetchedAt` is when Core was asked.
+    // The clock `isFresh` reads, for `fetchedAt`.
+    fun now() = time.now()
+
+    // The phone's day at that moment, live: the day a screen is told of can lag behind it.
+    fun day(at: Instant) = at.toLocalDateTime(zone()).date
+
+    // False when the answer could not be kept: a body too large to read back, or `onlyIf` said no. True also when a
+    // newer one is held already. `fetchedAt` is when Core was asked; `onlyIf` is checked in the write's own transaction.
     suspend fun keep(
         file: LocalFile,
         workspace: String,
         request: StatisticsRequest,
         body: String,
         fetchedAt: Instant,
+        onlyIf: LocalDatabase.() -> Boolean = { true },
     ): Boolean {
         if (body.encodeToByteArray().size > BODY_BYTES) return false
-        file.write {
-            cachedAnswerQueries.insertRow(Cached_answer(workspace, request.key, body, micros(fetchedAt)))
-            prune(workspace, request.key)
+        return file.write {
+            val wanted = onlyIf()
+            val asked = micros(fetchedAt)
+            val held = cachedAnswerQueries.fetchedAt(workspace, request.key).executeAsOneOrNull()
+            // A request sent later may be answered first. One dated after now was stamped by a clock since set back.
+            val newer = held != null && held > asked && held <= micros(time.now())
+            if (wanted && !newer) {
+                cachedAnswerQueries.insertRow(Cached_answer(workspace, request.key, body, asked))
+                prune(workspace, request.key)
+            }
+            wanted
         }
-        return true
     }
 
     // `ask` runs on the database thread, where the ledger is; `parse` off it.
@@ -199,9 +214,6 @@ internal class StatisticsCache(
         val fetched = cachedAnswerQueries.fetchedAt(workspace, request.key).executeAsOneOrNull() ?: return@read false
         val pulled = workspaceQueries.byId(workspace).executeAsOneOrNull()?.pulled_at
         val now = time.now()
-        val zone = zone()
-        (pulled == null || fetched >= pulled) &&
-            fetched <= micros(now) &&
-            instant(fetched).toLocalDateTime(zone).date == now.toLocalDateTime(zone).date
+        (pulled == null || fetched >= pulled) && fetched <= micros(now) && day(instant(fetched)) == day(now)
     }
 }
