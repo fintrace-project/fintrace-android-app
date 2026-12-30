@@ -68,7 +68,7 @@ internal class Phone : AutoCloseable {
     val files = TestFiles()
     val scope = CoroutineScope(Dispatchers.Default)
     val store = LocalStore(files, session, scope)
-    val statistics = LocalStatistics(store)
+    val statistics = LocalStatistics(store, StatisticsCache(store), clock.today)
     val connection = TestConnection()
     var now = Instant.parse("2027-02-03T07:00:00Z")
     val time = object : Clock {

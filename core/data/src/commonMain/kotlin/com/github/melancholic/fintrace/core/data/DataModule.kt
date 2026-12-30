@@ -48,7 +48,8 @@ val dataModule: Module = module {
         }
     }
     single { BackgroundReplay(get(), get()) }
-    single<Statistics> { LocalStatistics(get()) }
+    single { StatisticsCache(get()) }
+    single<Statistics> { LocalStatistics(get(), get(), get<PhoneClock>().today) }
     single<LocalData> { DeviceData(get()) }
     single { NewWorkspaces() }
     single<WorkspaceCreation> {
