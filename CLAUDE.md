@@ -38,7 +38,8 @@ Compose Multiplatform 1.13.0 (Material 3), AGP 9.5.3, Gradle 9.9.4 on a JDK 21 d
   regardless, signing out itself, cannot run in a `viewModelScope`.
 - `core:data`: `queued_write` is only altered, never dropped. A write's `@SerialName` and fields are permanent: a
   changed shape raises `WRITE_FORMAT` and adds a step and a fixture.
-- An amount is drawn by `MoneyText` or `BalanceText` alone, but for a chart's axis: `formatAxisAmount`.
+- An amount is drawn by `MoneyText` or `BalanceText` alone, but for an average: `CentsText`, and a chart's axis:
+  `formatAxisAmount`.
 
 ## The fakes
 
