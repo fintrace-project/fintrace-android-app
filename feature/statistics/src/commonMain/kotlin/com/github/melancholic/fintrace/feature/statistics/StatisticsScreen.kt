@@ -112,7 +112,7 @@ private fun Cards(
             nothing != null -> {
                 NothingCard(state.pick.period, nothing)
                 BalanceCard(state)
-                CashFlowCard(state, links.months)
+                CashFlowCard(state, links.months, sayTransfers = state.pick.filter.countsTransfers)
                 AccountsCardView(state.accounts, state.pick.today, absent, links.accounts)
             }
 

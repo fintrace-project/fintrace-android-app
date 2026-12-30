@@ -321,6 +321,17 @@ class FakeStatisticsTest {
     }
 
     @Test
+    fun `over all time a balance starts with its first month's first day, as Core's`() = runTest {
+        listOf(Scenario.STATISTICS, Scenario.MANY_ACCOUNTS).forEach { scenario ->
+            val world = FakeWorld(scenario)
+            world.ledger.accounts(world.home()).first().filterNot { it.pending }.forEach {
+                val balance = world.balance(Period.AllTime, StatisticsFilter(setOf(it.id)))
+                assertEquals(1, balance.from.day, it.name)
+            }
+        }
+    }
+
+    @Test
     fun `a period with nothing in it says so`() = runTest {
         val world = FakeWorld(Scenario.STATISTICS)
 

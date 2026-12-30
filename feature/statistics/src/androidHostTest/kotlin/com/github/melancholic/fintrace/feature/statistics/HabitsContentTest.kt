@@ -222,6 +222,14 @@ class HabitsContentTest {
         day("Saturday, €").assertExists()
     }
 
+    // The dark theme's shades grow lighter, so the words cannot say darker.
+    @Test
+    fun `the legend speaks of the colour's strength`() = runComposeUiTest {
+        page()
+
+        onNodeWithContentDescription("The stronger the colour, the more was spent").assertExists()
+    }
+
     @Test
     fun `one account picked brings no note of transfers, which the days never count`() = runComposeUiTest {
         val shown = habitsOf()

@@ -5,7 +5,7 @@
     <string name="habits_clear">Clear the day</string>
     <string name="habits_less">Less</string>
     <string name="habits_more">More</string>
-    <string name="habits_legend">The darker a day, the more was spent</string>
+    <string name="habits_legend">The stronger the colour, the more was spent</string>
     <string name="habits_day">%1$s, %2$s</string>
     <string name="habits_day_not_come">%1$s, not come yet</string>
     <string name="habits_day_not_held">%1$s, not on the phone</string>

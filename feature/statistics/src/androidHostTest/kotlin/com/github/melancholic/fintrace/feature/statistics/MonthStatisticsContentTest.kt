@@ -3,6 +3,10 @@ package com.github.melancholic.fintrace.feature.statistics
 import android.app.Application
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,6 +17,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -36,6 +41,7 @@ import com.github.melancholic.fintrace.core.fakes.Scenario
 import com.github.melancholic.fintrace.core.ui.FintraceTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import org.junit.Before
 import org.junit.runner.RunWith
@@ -84,15 +90,21 @@ class MonthStatisticsContentTest {
         shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app.packageName, ComponentActivity::class.java.name))
     }
 
-    private fun state(period: Period = Period.AllTime, rows: List<MonthRow>? = ROWS): MonthStatisticsState = runBlocking {
+    // Today is past the rows' months unless said: none of them is running.
+    private fun state(
+        period: Period = Period.AllTime,
+        rows: List<MonthRow>? = ROWS,
+        today: LocalDate = LocalDate(2027, 4, 1),
+        filter: StatisticsFilter = StatisticsFilter(),
+    ): MonthStatisticsState = runBlocking {
         val world = FakeWorld(Scenario.STATISTICS)
         val workspace = world.ledger.openWorkspace().first()!!
         val accounts = world.ledger.accounts(workspace.id).first()
         val pick = StatisticsPick(
             workspace.id,
             period,
-            StatisticsFilter(),
-            world.clock.today.value,
+            filter,
+            today,
             accounts,
             workspace.defaultCurrency,
         )
@@ -175,6 +187,39 @@ class MonthStatisticsContentTest {
         page(state(Period.Year(2027)))
 
         assertEquals(0, texts("The list shows"))
+    }
+
+    @Test
+    fun `one account picked says that its transfers are counted`() = runComposeUiTest {
+        val one = state().pick.accounts.first().id
+        page(state(filter = StatisticsFilter(setOf(one))))
+
+        onNodeWithText("Transfers are counted").assertExists()
+    }
+
+    @Test
+    fun `the running month is read as so far`() = runComposeUiTest {
+        page(state(today = LocalDate(2027, 3, 10)))
+
+        onNodeWithContentDescription(
+            "March 2027 so far, left over +€480.00, income €2,300.00, expenses €1,820.00, 21% kept",
+        ).assertExists()
+        assertEquals(1, spoken("so far"))
+    }
+
+    // The row is one piece to a screen reader, so what it shows is read off the picture.
+    @Test
+    fun `the running month shows that it is not finished`() = runComposeUiTest {
+        var shown by mutableStateOf(state())
+        val actions = MonthStatisticsActions({}, {}, {}, {}, {})
+        setContent { FintraceTheme { MonthStatisticsContent(shown, actions) } }
+        fun picture() = onNodeWithContentDescription("March 2027", substring = true).captureToImage().toPixelMap().buffer.toList()
+        val finished = picture()
+
+        shown = state(today = LocalDate(2027, 3, 10))
+        waitForIdle()
+
+        assertTrue(finished != picture())
     }
 
     @Test
