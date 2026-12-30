@@ -7,4 +7,5 @@ import org.koin.dsl.module
 val statisticsModule: Module = module {
     viewModelOf(::StatisticsPickViewModel)
     viewModelOf(::StatisticsViewModel)
+    viewModelOf(::CategoryStatisticsViewModel)
 }

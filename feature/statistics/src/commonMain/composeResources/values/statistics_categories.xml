@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="category_statistics_title">Categories</string>
+    <string name="category_statistics_open">Open the subcategories</string>
+    <string name="category_statistics_own">%1$s itself</string>
+    <string name="category_statistics_of_expenses">%1$s of all expenses</string>
+    <string name="category_statistics_of_income">%1$s of all income</string>
+    <string name="category_statistics_of_category">%1$s of %2$s</string>
+    <string name="category_statistics_no_income">No income in this period</string>
+    <string name="category_statistics_nothing_in">Nothing in %1$s in this period</string>
+    <string name="category_statistics_all">All categories</string>
+    <string name="category_statistics_back_to">Back to %1$s</string>
+</resources>
