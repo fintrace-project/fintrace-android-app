@@ -147,31 +147,33 @@ fun statisticsState(
         withoutPending = counted.any { it.balance.waiting > 0 },
         refreshing = refreshing,
         stopped = stopped,
-        instead = insteadOf(pick, answers, accounts, stopped, pulling),
+        instead = insteadOf(pick, accounts, answers.any, answers.lastHeld, stopped, pulling),
         noEntries = noEntriesOf(pick.period, answers),
     )
 }
 
-private fun insteadOf(
+private val HeldAnswers.any: Boolean
+    get() = listOf(cashFlow, sixMonths, balance, categories, accounts, weekdays).any { it != null }
+
+// For every statistics page: [held] is whether it has any of its answers, [lastHeld] where it could be read instead.
+internal fun insteadOf(
     pick: StatisticsPick,
-    answers: HeldAnswers,
     accounts: List<Account>,
+    held: Boolean,
+    lastHeld: Period.Dated?,
     stopped: Stopped?,
     pulling: FirstPull?,
-): Instead? {
-    val none = answers.run { listOf(cashFlow, sixMonths, balance, categories, this.accounts, weekdays) }.all { it == null }
-    return when {
-        pulling != null -> Instead.Pulling(pulling)
+): Instead? = when {
+    pulling != null -> Instead.Pulling(pulling)
 
-        accounts.isEmpty() -> Instead.NoAccounts
+    accounts.isEmpty() -> Instead.NoAccounts
 
-        // Nothing is asked for them, so no answer would ever come.
-        pick.filter.accounts.isNotEmpty() && pick.picked.isEmpty() -> Instead.AccountsGone
+    // Nothing is asked for them, so no answer would ever come.
+    pick.filter.accounts.isNotEmpty() && pick.picked.isEmpty() -> Instead.AccountsGone
 
-        stopped != null && none -> Instead.NotHeld(stopped, answers.lastHeld?.takeIf { it != pick.period })
+    stopped != null && !held -> Instead.NotHeld(stopped, lastHeld?.takeIf { it != pick.period })
 
-        else -> null
-    }
+    else -> null
 }
 
 private fun noEntriesOf(period: Period, answers: HeldAnswers): NoEntries? {

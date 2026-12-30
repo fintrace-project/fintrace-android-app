@@ -21,7 +21,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.StatisticsFilter
 import com.github.melancholic.fintrace.core.domain.Stopped
-import com.github.melancholic.fintrace.core.ui.FirstPullPage
 import com.github.melancholic.fintrace.core.ui.PageScaffold
 import com.github.melancholic.fintrace.core.ui.formatDate
 import com.github.melancholic.fintrace.core.ui.formatTime
@@ -36,6 +35,7 @@ import com.github.melancholic.fintrace.feature.statistics.resources.statistics_a
 import com.github.melancholic.fintrace.feature.statistics.resources.statistics_title
 import com.github.melancholic.fintrace.feature.statistics.resources.statistics_without_pending
 import com.github.melancholic.fintrace.feature.statistics.resources.statistics_without_rate
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -49,13 +49,13 @@ class StatisticsLinks(
 
 // [pickOwner] outlives every statistics page: they share one period and filter.
 @Composable
-fun StatisticsScreen(pickOwner: ViewModelStoreOwner) {
+fun StatisticsScreen(pickOwner: ViewModelStoreOwner, links: StatisticsLinks = StatisticsLinks()) {
     val picking = koinViewModel<StatisticsPickViewModel>(viewModelStoreOwner = pickOwner)
     val model = koinViewModel<StatisticsViewModel>()
     val pick by picking.state.collectAsStateWithLifecycle()
     LaunchedEffect(pick) { model.show(pick) }
     val state by model.state.collectAsStateWithLifecycle()
-    StatisticsContent(state, StatisticsLinks(), picking::show, picking::choose, model::refresh)
+    StatisticsContent(state, links, picking::show, picking::choose, model::refresh)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,24 +73,14 @@ fun StatisticsContent(
             val instead = state.instead
             val nothing = state.noEntries
             when {
-                instead is Instead.Pulling -> FirstPullPage(instead.stage, onRefresh)
+                instead != null -> InsteadPage(instead, state.pick, onPeriod, onFilter, onRefresh)
 
-                instead == Instead.NoAccounts -> NoAccountsPage()
-
-                instead != null || nothing?.alone == true -> Column(Modifier.fillMaxSize()) {
-                    Column(
-                        Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        PickControls(state.pick, onPeriod, onFilter)
-                        if (instead == null) Notes(state)
-                    }
-                    when (instead) {
-                        is Instead.NotHeld -> NotHeldPage(state.pick.period, instead, onPeriod, Modifier.weight(1f))
-                        Instead.AccountsGone -> AccountsGonePage(Modifier.weight(1f))
-                        else -> nothing?.let { NothingPage(state.pick.period, it, Modifier.weight(1f)) }
-                    }
-                }
+                nothing?.alone == true -> UnderPickers(
+                    state.pick,
+                    onPeriod,
+                    onFilter,
+                    header = { PageNotes(state) },
+                ) { NothingPage(state.pick.period, nothing, it) }
 
                 else -> Cards(state, links, onPeriod, onFilter)
             }
@@ -111,7 +101,7 @@ private fun Cards(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         PickControls(state.pick, onPeriod, onFilter)
-        Notes(state)
+        PageNotes(state)
         val noRate = state.noRate
         val nothing = state.noEntries
         val absent = state.stopped != null
@@ -138,25 +128,39 @@ private fun Cards(
     }
 }
 
+@Composable
+private fun PageNotes(state: StatisticsState) {
+    Notes(
+        state.age,
+        state.pick.today,
+        state.withoutPending,
+        state.withoutRate.takeIf { state.noRate == null }.orEmpty(),
+        // The status line says "Offline" already; another reason a card is missing may be nowhere else.
+        state.stopped?.takeIf { it != Stopped.Offline && state.lacksAnswers },
+    )
+}
+
 // What holds for the whole page.
 @Composable
-private fun Notes(state: StatisticsState) {
-    val age = state.age
-    val withoutRate = state.withoutRate.takeIf { state.noRate == null }.orEmpty()
-    // The status line says "Offline" already; another reason a card is missing may be nowhere else.
-    val why = state.stopped?.takeIf { it != Stopped.Offline && state.lacksAnswers }
-    if (age == null && !state.withoutPending && withoutRate.isEmpty() && why == null) return
+internal fun Notes(
+    age: Age?,
+    today: LocalDate,
+    withoutPending: Boolean,
+    withoutRate: List<String>,
+    why: Stopped? = null, // why a card is missing
+) {
+    if (age == null && !withoutPending && withoutRate.isEmpty() && why == null) return
     Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val style = MaterialTheme.typography.bodySmall
         val soft = MaterialTheme.colorScheme.onSurfaceVariant
         if (age != null) {
-            val at = if (age.at.date == state.pick.today) formatTime(age.at) else formatDate(age.at.date, state.pick.today)
+            val at = if (age.at.date == today) formatTime(age.at) else formatDate(age.at.date, today)
             Text(stringResource(Res.string.statistics_as_of, at, ago(age)), color = soft, style = style)
         }
         if (why != null) {
             Text(stoppedText(why), style = style, fontWeight = FontWeight.SemiBold)
         }
-        if (state.withoutPending) {
+        if (withoutPending) {
             Text(stringResource(Res.string.statistics_without_pending), color = soft, style = style)
         }
         if (withoutRate.isNotEmpty()) {
