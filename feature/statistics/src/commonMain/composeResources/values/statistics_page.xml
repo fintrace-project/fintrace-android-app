@@ -43,4 +43,19 @@
     <string name="weekday_no_days_mark">—</string>
 
     <string name="see_all">All</string>
+
+    <string name="statistics_loading">%1$s, loading</string>
+    <string name="not_held_card">Not on the phone</string>
+    <string name="not_held_title">%1$s is not on the phone</string>
+    <string name="not_held_text">Statistics are counted on the server. A period you have opened before can be read offline.</string>
+    <string name="not_held_go">Go to %1$s</string>
+    <string name="nothing_title">Nothing in %1$s</string>
+    <string name="nothing_title_ever">Nothing yet</string>
+    <string name="nothing_text">No income or expenses in this period.</string>
+    <string name="nothing_text_ever">No income or expenses yet.</string>
+    <string name="nothing_first">The first are from %1$s.</string>
+    <string name="no_accounts_title">No accounts yet</string>
+    <string name="no_accounts_text">Statistics start with an account. Add one on the Accounts tab.</string>
+    <string name="accounts_gone_title">These accounts are gone</string>
+    <string name="accounts_gone_text">Choose other accounts above.</string>
 </resources>

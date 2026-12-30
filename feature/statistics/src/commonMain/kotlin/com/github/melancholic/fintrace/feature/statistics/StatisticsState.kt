@@ -11,10 +11,15 @@ import com.github.melancholic.fintrace.core.domain.CategoryTotals
 import com.github.melancholic.fintrace.core.domain.CategoryTree
 import com.github.melancholic.fintrace.core.domain.Fetched
 import com.github.melancholic.fintrace.core.domain.Money
+import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.Ratio
+import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.domain.WeekdayAverages
+import com.github.melancholic.fintrace.core.ui.FirstPull
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.yearMonth
 import kotlin.time.Duration
 
 private const val TOP = 3
@@ -27,6 +32,29 @@ data class HeldAnswers(
     val categories: Fetched<CategoryTotals>?,
     val accounts: Fetched<AccountBalances>?,
     val weekdays: Fetched<WeekdayAverages>?,
+    val allTime: Fetched<CashFlow>? = null, // read for the first month alone, never asked for
+    val lastHeld: Period.Dated? = null,
+)
+
+// What the page says in place of its cards.
+sealed interface Instead {
+    data class Pulling(
+        val stage: FirstPull
+    ) : Instead
+
+    data object NoAccounts : Instead
+
+    data object AccountsGone : Instead
+
+    data class NotHeld(
+        val why: Stopped,
+        val goTo: Period.Dated?
+    ) : Instead
+}
+
+data class NoEntries(
+    val firstEntries: YearMonth?, // only where the period is before them
+    val alone: Boolean, // no money either: there is nothing else to show
 )
 
 data class Age(
@@ -74,6 +102,9 @@ data class StatisticsState(
     val age: Age?,
     val withoutPending: Boolean,
     val refreshing: Boolean,
+    val stopped: Stopped? = null, // why the last refresh left something out of date; null before the first ended
+    val instead: Instead? = null,
+    val noEntries: NoEntries? = null,
 )
 
 // [accounts] are all of the workspace's, [categories] its tree: the answers name both by id alone.
@@ -84,6 +115,8 @@ fun statisticsState(
     accounts: List<Account>,
     age: Age? = null,
     refreshing: Boolean = false,
+    stopped: Stopped? = null,
+    pulling: FirstPull? = null, // for a workspace not pulled yet
 ): StatisticsState {
     val cashFlow = answers.cashFlow?.value
     val sixMonths = answers.sixMonths?.value
@@ -113,7 +146,47 @@ fun statisticsState(
         age = age,
         withoutPending = counted.any { it.balance.waiting > 0 },
         refreshing = refreshing,
+        stopped = stopped,
+        instead = insteadOf(pick, answers, accounts, stopped, pulling),
+        noEntries = noEntriesOf(pick.period, answers),
     )
+}
+
+private fun insteadOf(
+    pick: StatisticsPick,
+    answers: HeldAnswers,
+    accounts: List<Account>,
+    stopped: Stopped?,
+    pulling: FirstPull?,
+): Instead? {
+    val none = answers.run { listOf(cashFlow, sixMonths, balance, categories, this.accounts, weekdays) }.all { it == null }
+    return when {
+        pulling != null -> Instead.Pulling(pulling)
+
+        accounts.isEmpty() -> Instead.NoAccounts
+
+        // Nothing is asked for them, so no answer would ever come.
+        pick.filter.accounts.isNotEmpty() && pick.picked.isEmpty() -> Instead.AccountsGone
+
+        stopped != null && none -> Instead.NotHeld(stopped, answers.lastHeld?.takeIf { it != pick.period })
+
+        else -> null
+    }
+}
+
+private fun noEntriesOf(period: Period, answers: HeldAnswers): NoEntries? {
+    if (answers.cashFlow?.value?.empty != true) return null
+    val first = answers.allTime?.value
+        ?.takeIf { !it.empty && period is Period.Dated && period.last < it.from }
+        ?.let { it.from.yearMonth }
+    // Zero everywhere in a held balance: a page of zeros says nothing more.
+    val balance = answers.balance?.value
+    val none = Amount(0)
+    val alone = balance != null &&
+        balance.points.all { it.balance == none } &&
+        balance.byCurrency.all { it.total.amount == none } &&
+        answers.accounts?.value?.rows.orEmpty().all { it.balance.amount == none }
+    return NoEntries(first, alone)
 }
 
 // The branch's largest top categories.

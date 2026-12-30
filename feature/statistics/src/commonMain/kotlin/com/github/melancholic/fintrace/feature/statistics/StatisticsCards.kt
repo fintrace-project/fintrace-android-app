@@ -68,6 +68,8 @@ import com.github.melancholic.fintrace.feature.statistics.resources.left_over_of
 import com.github.melancholic.fintrace.feature.statistics.resources.no_rate_show
 import com.github.melancholic.fintrace.feature.statistics.resources.no_rate_text
 import com.github.melancholic.fintrace.feature.statistics.resources.no_rate_title
+import com.github.melancholic.fintrace.feature.statistics.resources.not_held_card
+import com.github.melancholic.fintrace.feature.statistics.resources.statistics_loading
 import com.github.melancholic.fintrace.feature.statistics.resources.transfers_counted
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
@@ -102,10 +104,24 @@ internal fun StatisticsCard(
     }
 }
 
-// Holds a card's place while there is no answer for it, without saying why.
+// A card without its answer: on its way, or, once a refresh has ended without it, not on the phone.
 @Composable
-internal fun Placeholder(height: Dp) {
-    Surface(Modifier.fillMaxWidth().height(height).testTag(PLACEHOLDER), shape = MaterialTheme.shapes.extraLarge) {}
+internal fun Absent(
+    title: String,
+    height: Dp,
+    ended: Boolean
+) {
+    if (ended) {
+        StatisticsCard(title) {
+            Text(stringResource(Res.string.not_held_card), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+    val loading = stringResource(Res.string.statistics_loading, title)
+    Surface(
+        Modifier.fillMaxWidth().height(height).testTag(PLACEHOLDER).semantics { contentDescription = loading },
+        shape = MaterialTheme.shapes.extraLarge,
+    ) {}
 }
 
 @Composable
@@ -169,7 +185,8 @@ private fun IncomeAndExpenses(
 
 @Composable
 internal fun LeftOverCard(state: StatisticsState) {
-    val flow = state.cashFlow ?: return Placeholder(170.dp)
+    val flow = state.cashFlow
+        ?: return Absent(stringResource(Res.string.left_over), 170.dp, state.stopped != null)
     val total = flow.total
     val label = stringResource(Res.string.left_over)
     // Without income there is no ratio, and a negative one would not be a share of it.
@@ -197,7 +214,8 @@ internal fun LeftOverCard(state: StatisticsState) {
 
 @Composable
 internal fun BalanceCard(state: StatisticsState) {
-    val history = state.balance ?: return Placeholder(300.dp)
+    val history = state.balance
+        ?: return Absent(stringResource(Res.string.balance), 300.dp, state.stopped != null)
     val period = state.pick.period
     val byMonth = period is Period.AllTime
     var picked by rememberSaveable(period, state.pick.filter) { mutableStateOf<String?>(null) }
@@ -267,7 +285,8 @@ private fun Closing(
 
 @Composable
 internal fun CashFlowCard(state: StatisticsState, onByMonth: (() -> Unit)?) {
-    val flow = state.sixMonths ?: return Placeholder(330.dp)
+    val flow = state.sixMonths
+        ?: return Absent(stringResource(Res.string.cash_flow), 330.dp, state.stopped != null)
     val period = state.pick.period
     var picked by rememberSaveable(period, state.pick.filter) { mutableStateOf<String?>(null) }
     // The period's month, and of a year or all time the latest.
