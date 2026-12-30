@@ -21,10 +21,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.melancholic.fintrace.core.domain.Amount
 import com.github.melancholic.fintrace.core.domain.Money
@@ -90,6 +92,19 @@ private fun Name(text: String) {
 }
 
 @Composable
+private fun widest(texts: List<String>, style: TextStyle): Dp {
+    val measurer = rememberTextMeasurer()
+    val pixels = texts.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
+    // A pixel more, so that rounding does not shrink the widest.
+    return with(LocalDensity.current) { (pixels + 1).toDp() }
+}
+
+// The percentages' column: as wide in every row, so that the bars' tracks are too.
+@Composable
+internal fun shareWidth(rows: List<ExpenseRow>): Dp =
+    widest(rows.mapNotNull { row -> row.ratio?.let { formatRatio(it) } }, MaterialTheme.typography.bodySmall)
+
+@Composable
 internal fun ExpensesCardView(
     card: ExpensesCard?,
     ended: Boolean,
@@ -100,14 +115,20 @@ internal fun ExpensesCardView(
         if (card.rows.isEmpty()) {
             Text(stringResource(Res.string.top_expenses_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        card.rows.forEach { ExpenseLine(it, card.currency) }
+        val shareWidth = shareWidth(card.rows)
+        card.rows.forEach { ExpenseLine(it, card.currency, shareWidth) }
     }
 }
 
 @Composable
-private fun ExpenseLine(row: ExpenseRow, currency: String) {
+internal fun ExpenseLine(
+    row: ExpenseRow,
+    currency: String,
+    shareWidth: Dp,
+    label: String = row.name
+) {
     val share = row.ratio?.let { formatRatio(it) }
-    val words = listOfNotNull(row.name, moneyWords(row.amount, currency), share).joinToString(", ")
+    val words = listOfNotNull(label, moneyWords(row.amount, currency), share).joinToString(", ")
     val accent = accentOf(row.id.value)
     Column(
         Modifier.clearAndSetSemantics { contentDescription = words },
@@ -115,7 +136,7 @@ private fun ExpenseLine(row: ExpenseRow, currency: String) {
     ) {
         FigureRow(
             icon = { EntityIcon(row.id.value, row.name, row.icon, size = ICON) },
-            text = { Name(row.name) },
+            text = { Name(label) },
             figure = { Figure(row.amount, currency, Color.Unspecified) },
             gap = GAP,
         )
@@ -132,8 +153,10 @@ private fun ExpenseLine(row: ExpenseRow, currency: String) {
                 )
                 Text(
                     share.orEmpty(),
+                    Modifier.width(shareWidth),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.End,
                 )
             }
         }
@@ -212,15 +235,8 @@ private fun WeekdayBars(averages: WeekdayAverages, most: Amount?) {
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val measurer = rememberTextMeasurer()
-        val density = LocalDensity.current
-
-        // A pixel more, so that rounding does not shrink the widest.
-        fun widest(texts: List<String>) = with(density) {
-            (texts.maxOf { measurer.measure(it, strong, softWrap = false, maxLines = 1).size.width } + 1).toDp()
-        }
-        val nameWidth = widest(names)
-        val figureWidth = widest(figures)
+        val nameWidth = widest(names, strong)
+        val figureWidth = widest(figures, strong)
         val beside = maxWidth - nameWidth - figureWidth - GAP * 2 >= NARROWEST_BAR
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             averages.weekdays.forEachIndexed { index, day ->
