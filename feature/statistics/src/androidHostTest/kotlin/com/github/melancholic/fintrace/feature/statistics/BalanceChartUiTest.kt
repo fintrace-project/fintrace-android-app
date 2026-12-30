@@ -91,18 +91,18 @@ class BalanceChartUiTest {
     @Test
     fun `with nothing picked the last day is spoken`() = runComposeUiTest {
         chart(history(100, -20))
-        says("Jan 2: −€20.00")
+        says("2 Jan: −€20.00")
     }
 
     @Test
     fun `the picked day is spoken and a tap picks by date`() = runComposeUiTest {
         picked = LocalDate(2027, 1, 2)
         chart(history(100, 200, 300))
-        says("Jan 2: €200.00")
+        says("2 Jan: €200.00")
         onNodeWithTag("chart").performTouchInput { click(Offset(width * 0.99f, height * 0.5f)) }
         waitForIdle()
         assertEquals(listOf(LocalDate(2027, 1, 3)), picks)
-        says("Jan 3: €300.00")
+        says("3 Jan: €300.00")
     }
 
     @Test
@@ -116,7 +116,7 @@ class BalanceChartUiTest {
     @Test
     fun `a day without a rate is not zero`() = runComposeUiTest {
         chart(history(100, null))
-        says("Jan 2: no rate")
+        says("2 Jan: no rate")
     }
 
     @Test
@@ -138,7 +138,7 @@ class BalanceChartUiTest {
     fun `a picked day that is not there picks nothing`() = runComposeUiTest {
         picked = LocalDate(2026, 5, 5)
         chart(history(100))
-        says("Jan 1: €100.00")
+        says("1 Jan: €100.00")
     }
 
     @Test
@@ -147,7 +147,7 @@ class BalanceChartUiTest {
         runComposeUiTest {
             picked = LocalDate(2027, 1, 1)
             chart(history(0, 999_999_999_999, -999_999_999_999))
-            says("Jan 1: €0.00")
+            says("1 Jan: €0.00")
         }
     }
 }

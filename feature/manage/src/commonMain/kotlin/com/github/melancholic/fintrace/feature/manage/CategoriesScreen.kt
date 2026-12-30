@@ -51,6 +51,7 @@ import com.github.melancholic.fintrace.core.ui.FirstPullPage
 import com.github.melancholic.fintrace.core.ui.FormNote
 import com.github.melancholic.fintrace.core.ui.LoadingState
 import com.github.melancholic.fintrace.core.ui.PageScaffold
+import com.github.melancholic.fintrace.core.ui.englishPluralStringResource
 import com.github.melancholic.fintrace.feature.manage.resources.Res
 import com.github.melancholic.fintrace.feature.manage.resources.categories_add
 import com.github.melancholic.fintrace.feature.manage.resources.categories_archived
@@ -66,7 +67,6 @@ import com.github.melancholic.fintrace.feature.manage.resources.categories_resto
 import com.github.melancholic.fintrace.feature.manage.resources.categories_restore_note
 import com.github.melancholic.fintrace.feature.manage.resources.categories_title
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -158,7 +158,7 @@ private fun Tree(
                         CategoryLine(
                             row.category,
                             note = row.inside.takeIf { it > 0 }
-                                ?.let { pluralStringResource(Res.plurals.categories_inside, it, it) },
+                                ?.let { englishPluralStringResource(Res.plurals.categories_inside, it, it) },
                             trailing = if (state.writable) {
                                 { Restore { onRestore(row.category.id) } }
                             } else {
@@ -301,7 +301,7 @@ private fun ArchivedLine(
             val soft = MaterialTheme.colorScheme.onSurfaceVariant
             Icon(painterResource(FintraceIcons.archive), contentDescription = null, Modifier.size(18.dp), tint = soft)
             Text(
-                pluralStringResource(Res.plurals.categories_archived, count, count),
+                englishPluralStringResource(Res.plurals.categories_archived, count, count),
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.labelLarge,
             )

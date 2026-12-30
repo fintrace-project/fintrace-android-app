@@ -14,6 +14,7 @@ internal actual fun formatCurrency(
 ): String {
     val value = amount.tenThousandths
     val formatter = NSNumberFormatter().apply {
+        locale = appLocale()
         numberStyle = NSNumberFormatterCurrencyStyle
         currencyCode = currency
         minimumFractionDigits = decimals.first.toULong()
@@ -25,7 +26,10 @@ internal actual fun formatCurrency(
 }
 
 internal actual fun formatPercent(whole: Long): String {
-    val formatter = NSNumberFormatter().apply { numberStyle = NSNumberFormatterPercentStyle }
+    val formatter = NSNumberFormatter().apply {
+        locale = appLocale()
+        numberStyle = NSNumberFormatterPercentStyle
+    }
     // Only ever a magnitude: the minus is written by the caller.
     val decimal = NSDecimalNumber.decimalNumberWithMantissa(whole.toULong(), exponent = -2, isNegative = false)
     return formatter.stringFromNumber(decimal).orEmpty()
@@ -33,6 +37,7 @@ internal actual fun formatPercent(whole: Long): String {
 
 internal actual fun formatRate(rate: String): String {
     val formatter = NSNumberFormatter().apply {
+        locale = appLocale()
         numberStyle = NSNumberFormatterDecimalStyle
         maximumFractionDigits = 6u
     }
@@ -40,6 +45,7 @@ internal actual fun formatRate(rate: String): String {
 }
 
 actual fun currencySymbol(currency: String): String = NSNumberFormatter().apply {
+    locale = appLocale()
     numberStyle = NSNumberFormatterCurrencyStyle
     currencyCode = currency
 }.currencySymbol

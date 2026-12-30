@@ -66,7 +66,6 @@ import com.github.melancholic.fintrace.core.ui.resources.feed_transfer
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 // Its day is after today; a recorded balance never is.
@@ -160,7 +159,7 @@ fun PlannedLine(
             val soft = MaterialTheme.colorScheme.onSurfaceVariant
             Icon(painterResource(FintraceIcons.calendarClock), contentDescription = null, Modifier.size(18.dp), tint = soft)
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(pluralStringResource(Res.plurals.feed_planned_count, count, count), fontWeight = FontWeight.SemiBold)
+                Text(englishPluralStringResource(Res.plurals.feed_planned_count, count, count), fontWeight = FontWeight.SemiBold)
                 Text(stringResource(Res.string.feed_planned_next, formatDate(next, today)), color = soft)
             }
             Icon(

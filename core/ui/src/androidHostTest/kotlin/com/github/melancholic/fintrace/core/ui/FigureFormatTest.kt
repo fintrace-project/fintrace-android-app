@@ -38,13 +38,4 @@ class FigureFormatTest {
         assertEquals("22%", formatRatio(Ratio(2150)))
         assertEquals("−<1%", formatRatio(Ratio(-5)))
     }
-
-    @Test
-    @Config(qualifiers = "de-rDE")
-    fun `another language places the signs its own way`() {
-        assertEquals("2.000\u00a0€", axis(20_000_000))
-        assertEquals("−1,5M\u00a0€", axis(-15_000_000_000))
-        assertEquals("22\u00a0%", formatRatio(Ratio(2150)))
-        assertEquals("<1\u00a0%", formatRatio(Ratio(40)))
-    }
 }

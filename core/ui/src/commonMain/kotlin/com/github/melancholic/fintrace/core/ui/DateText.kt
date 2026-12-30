@@ -44,7 +44,7 @@ fun formatShortMonth(month: YearMonth): String = format(month, "LLL")
 private fun format(month: YearMonth, skeleton: String) =
     formatUtc(LocalDateTime(month.firstDay, LocalTime(0, 0)).toInstant(UtcOffset.ZERO).epochSeconds, skeleton)
 
-fun formatTime(at: LocalDateTime): String = formatUtc(at.toInstant(UtcOffset.ZERO).epochSeconds, "jm")
+fun formatTime(at: LocalDateTime): String = formatUtc(at.toInstant(UtcOffset.ZERO).epochSeconds, if (phoneUses24Hours()) "Hm" else "hm")
 
 internal enum class NamedDay { TODAY, YESTERDAY }
 
@@ -70,5 +70,5 @@ private fun format(
     skeletonFor(date, today, skeleton),
 )
 
-// By the platform's own formatter in the phone's language, in UTC: the date and time given are already local.
+// By the platform's own formatter in the app's language, in UTC: the date and time given are already local.
 internal expect fun formatUtc(epochSeconds: Long, skeleton: String): String

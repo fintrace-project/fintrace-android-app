@@ -49,6 +49,7 @@ import com.github.melancholic.fintrace.core.ui.MoneyText
 import com.github.melancholic.fintrace.core.ui.PageScaffold
 import com.github.melancholic.fintrace.core.ui.PlainIcon
 import com.github.melancholic.fintrace.core.ui.SharedButtons
+import com.github.melancholic.fintrace.core.ui.englishPluralStringResource
 import com.github.melancholic.fintrace.core.ui.formatMoneyInText
 import com.github.melancholic.fintrace.core.ui.formatTime
 import com.github.melancholic.fintrace.core.ui.refusalText
@@ -99,7 +100,6 @@ import com.github.melancholic.fintrace.feature.manage.resources.refused_restore_
 import com.github.melancholic.fintrace.feature.manage.resources.refused_title
 import com.github.melancholic.fintrace.feature.manage.resources.refused_waits
 import kotlinx.datetime.LocalDate
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -406,7 +406,7 @@ private fun DiscardSheet(
 private fun discardedWith(card: RefusedCard): String {
     val waiting = card.waiting
     val count = card.waitingCount
-    if (waiting.size != count || count > FEW) return pluralStringResource(Res.plurals.refused_discard_count, count, count)
+    if (waiting.size != count || count > FEW) return englishPluralStringResource(Res.plurals.refused_discard_count, count, count)
     val items = waiting.map { one ->
         if (one.figures.isEmpty()) title(one.title) else one.figures.map { formatMoneyInText(it.money, it.sign) }.joinToString(" → ")
     }
@@ -416,7 +416,7 @@ private fun discardedWith(card: RefusedCard): String {
         stringResource(Res.string.category_last_two, items.dropLast(1).joinToString(", "), items.last())
     }
     val text = if (waiting.all { it.expense }) Res.plurals.refused_discard_expenses else Res.plurals.refused_discard_changes
-    return pluralStringResource(text, count, count, joined)
+    return englishPluralStringResource(text, count, count, joined)
 }
 
 private const val FEW = 3

@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.melancholic.fintrace.core.ui.ActionButton
 import com.github.melancholic.fintrace.core.ui.PageScaffold
+import com.github.melancholic.fintrace.core.ui.englishPluralStringResource
 import com.github.melancholic.fintrace.feature.settings.resources.Res
 import com.github.melancholic.fintrace.feature.settings.resources.settings_cancel
 import com.github.melancholic.fintrace.feature.settings.resources.settings_connection
@@ -23,7 +24,6 @@ import com.github.melancholic.fintrace.feature.settings.resources.settings_warni
 import com.github.melancholic.fintrace.feature.settings.resources.settings_warning_title
 import com.github.melancholic.fintrace.feature.settings.resources.settings_warning_unknown
 import com.github.melancholic.fintrace.feature.settings.resources.settings_warning_unsent
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -58,7 +58,7 @@ fun SettingsContent(
         val unsent = when (val count = warning.unsent) {
             null -> stringResource(Res.string.settings_warning_unknown)
             0 -> null
-            else -> pluralStringResource(Res.plurals.settings_warning_unsent, count, count)
+            else -> englishPluralStringResource(Res.plurals.settings_warning_unsent, count, count)
         }
         AlertDialog(
             onDismissRequest = onKeep,

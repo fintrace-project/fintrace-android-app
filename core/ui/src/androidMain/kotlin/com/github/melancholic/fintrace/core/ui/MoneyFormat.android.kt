@@ -9,7 +9,7 @@ internal actual fun formatCurrency(
     amount: Amount,
     currency: String,
     decimals: IntRange
-): String = with(NumberFormat.getCurrencyInstance()) {
+): String = with(NumberFormat.getCurrencyInstance(appLocale())) {
     // First: it resets the decimals to the currency's own.
     this.currency = Currency.getInstance(currency)
     minimumFractionDigits = decimals.first
@@ -17,11 +17,11 @@ internal actual fun formatCurrency(
     format(BigDecimal.valueOf(amount.tenThousandths, 4).abs())
 }
 
-internal actual fun formatPercent(whole: Long): String = NumberFormat.getPercentInstance().format(BigDecimal.valueOf(whole, 2))
+internal actual fun formatPercent(whole: Long): String = NumberFormat.getPercentInstance(appLocale()).format(BigDecimal.valueOf(whole, 2))
 
-internal actual fun formatRate(rate: String): String = with(NumberFormat.getNumberInstance()) {
+internal actual fun formatRate(rate: String): String = with(NumberFormat.getNumberInstance(appLocale())) {
     maximumFractionDigits = 6
     format(BigDecimal(rate))
 }
 
-actual fun currencySymbol(currency: String): String = Currency.getInstance(currency).symbol
+actual fun currencySymbol(currency: String): String = Currency.getInstance(currency).getSymbol(appLocale())

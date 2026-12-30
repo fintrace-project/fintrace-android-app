@@ -41,7 +41,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * A large typed figure. It holds what is typed from when it appears on, [onTyped] hearing of each change;
- * only what [AmountText] takes can be typed. Either separator is read, and the phone's own is shown.
+ * only what [AmountText] takes can be typed. Either separator is read, and the app's own is shown.
  */
 @Composable
 fun AmountField(

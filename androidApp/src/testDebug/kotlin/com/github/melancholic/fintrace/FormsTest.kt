@@ -106,15 +106,15 @@ class FormsTest {
 
     @Test
     @Config(qualifiers = "de-rDE-w412dp-h915dp-xhdpi")
-    fun `a figure is typed and shown the phone's way`() = app {
+    fun `a figure typed with a German comma is shown the app's way`() = app {
         add()
-        type("12.5")
+        type("12,5")
 
         onNodeWithContentDescription("Amount").assert(
-            SemanticsMatcher("shows 12,5") { it.config[SemanticsProperties.EditableText].text == "12,5" },
+            SemanticsMatcher("shows 12.5") { it.config[SemanticsProperties.EditableText].text == "12.5" },
         )
         button("Add expense").performClick()
-        shows("12,50")
+        shows("€12.50")
     }
 
     @Test
@@ -174,7 +174,7 @@ class FormsTest {
         open("Now")
         onNode(hasText("February 10, 2027", substring = true) and hasClickAction()).performClick()
 
-        shows("Planned for Wednesday, February 10")
+        shows("Planned for Wednesday 10 February")
         button("Add planned expense").assertIsEnabled()
     }
 

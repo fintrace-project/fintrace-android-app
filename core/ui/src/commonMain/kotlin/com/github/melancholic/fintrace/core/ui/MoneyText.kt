@@ -16,7 +16,6 @@ import com.github.melancholic.fintrace.core.domain.Money
 import com.github.melancholic.fintrace.core.ui.resources.Res
 import com.github.melancholic.fintrace.core.ui.resources.balance_estimated
 import com.github.melancholic.fintrace.core.ui.resources.balance_pending
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -46,7 +45,7 @@ fun BalanceText(
         Figure(balanceFigure(balance, currency), Modifier, Color.Unspecified, style)
         if (balance.waiting > 0) {
             Text(
-                pluralStringResource(Res.plurals.balance_pending, balance.waiting, balance.waiting),
+                englishPluralStringResource(Res.plurals.balance_pending, balance.waiting, balance.waiting),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )

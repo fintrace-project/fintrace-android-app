@@ -3,7 +3,7 @@ package com.github.melancholic.fintrace.core.ui
 import com.github.melancholic.fintrace.core.domain.Ratio
 import kotlin.math.abs
 
-// A whole percentage in the phone's language, a half going away from zero.
+// A whole percentage in the app's language, a half going away from zero.
 fun formatRatio(ratio: Ratio): String = ratioText(ratio, ::formatPercent)
 
 internal fun ratioText(ratio: Ratio, percent: (Long) -> String): String {
@@ -14,5 +14,5 @@ internal fun ratioText(ratio: Ratio, percent: (Long) -> String): String {
     return if (value < 0) "−$text" else text
 }
 
-// 22 as the phone writes 22 percent.
+// 22 as the app's language writes 22 percent.
 internal expect fun formatPercent(whole: Long): String

@@ -36,18 +36,18 @@ internal fun signOf(amount: Amount, sign: MoneySign): String = when (sign) {
 // Two to four decimals.
 internal fun formatMagnitude(amount: Amount, currency: String): String = formatCurrency(amount, currency, 2..4)
 
-// By the platform's own formatter in the phone's language, without a sign.
+// By the platform's own formatter in the app's language, without a sign.
 internal expect fun formatCurrency(
     amount: Amount,
     currency: String,
     decimals: IntRange
 ): String
 
-// Core's rate as it came, up to six decimals, in the phone's way of writing numbers.
+// Core's rate as it came, up to six decimals, in the app's way of writing numbers.
 internal expect fun formatRate(rate: String): String
 
-// The mark the phone writes before the decimals: what a typed figure is shown with.
+// The mark the app writes before the decimals: what a typed figure is shown with.
 fun decimalSeparator(): Char = if (',' in formatRate("1.5")) ',' else '.'
 
-// The currency's sign in the phone's language, its code where it has none.
+// The currency's sign in the app's language, its code where it has none.
 expect fun currencySymbol(currency: String): String

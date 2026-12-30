@@ -56,6 +56,7 @@ import com.github.melancholic.fintrace.core.ui.FintraceTheme
 import com.github.melancholic.fintrace.core.ui.FirstPullPage
 import com.github.melancholic.fintrace.core.ui.MoneyText
 import com.github.melancholic.fintrace.core.ui.balanceFigure
+import com.github.melancholic.fintrace.core.ui.englishPluralStringResource
 import com.github.melancholic.fintrace.core.ui.formatDate
 import com.github.melancholic.fintrace.core.ui.formatTime
 import com.github.melancholic.fintrace.feature.overview.resources.Res
@@ -81,7 +82,6 @@ import com.github.melancholic.fintrace.feature.overview.resources.total_without_
 import com.github.melancholic.fintrace.feature.overview.resources.total_without_rate
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -242,7 +242,7 @@ private fun TotalHead(total: Total, today: LocalDate) {
 @Composable
 private fun ago(age: Age): String = age.ago.toComponents { days, hours, minutes, _, _ ->
     when {
-        days > 0 -> pluralStringResource(Res.plurals.ago_days, days.toInt(), days.toInt())
+        days > 0 -> englishPluralStringResource(Res.plurals.ago_days, days.toInt(), days.toInt())
         hours > 0 -> stringResource(Res.string.ago_hours, hours)
         minutes > 0 -> stringResource(Res.string.ago_minutes, minutes)
         else -> stringResource(Res.string.ago_now)
