@@ -7,7 +7,6 @@ import com.github.melancholic.fintrace.core.domain.AccountId
 import com.github.melancholic.fintrace.core.domain.Fetched
 import com.github.melancholic.fintrace.core.domain.Kind
 import com.github.melancholic.fintrace.core.domain.Period
-import com.github.melancholic.fintrace.core.domain.StatisticsFilter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -120,10 +119,6 @@ internal data class HeldStatistics(
     val at: Instant
 )
 
-// Null for a workspace the phone does not have.
-internal fun LocalDatabase.currencyOf(workspace: String, filter: StatisticsFilter): String? =
-    filter.currency ?: workspaceQueries.byId(workspace).executeAsOneOrNull()?.default_currency
-
 internal fun LocalDatabase.heldStatistics(workspace: String): List<HeldStatistics> =
     cachedAnswerQueries.statisticsOfWorkspace(workspace).executeAsList().mapNotNull { row ->
         StatisticsRequest.parse(row.request)?.let { HeldStatistics(it, instant(row.fetched_at)) }
@@ -165,27 +160,27 @@ internal class StatisticsCache(
         return true
     }
 
-    // `request` is built on the database thread, where the workspace's currency is; `parse` runs off it.
+    // `ask` runs on the database thread, where the ledger is; `parse` off it.
     @OptIn(ExperimentalCoroutinesApi::class)
     fun <T> watch(
         workspace: String,
-        request: LocalDatabase.() -> StatisticsRequest?,
-        parse: (String) -> T,
+        ask: LocalDatabase.() -> Asking?,
+        parse: (String, Asking) -> T,
     ): Flow<Fetched<T>?> = store
         // The time alone: every change of any table asks again, and a body is large.
-        .watch<Pair<String, Long>?>(null) {
-            request()?.key?.let { key ->
-                cachedAnswerQueries.fetchedAt(workspace, key).executeAsOneOrNull()?.let { key to it }
+        .watch<Pair<Asking, Long>?>(null) {
+            ask()?.let { asking ->
+                cachedAnswerQueries.fetchedAt(workspace, asking.request.key).executeAsOneOrNull()?.let { asking to it }
             }
         }.mapLatest { held -> held?.let { answer(workspace, it.first, parse) } }
 
     private suspend fun <T> answer(
         workspace: String,
-        key: String,
-        parse: (String) -> T
+        asking: Asking,
+        parse: (String, Asking) -> T
     ): Fetched<T>? = try {
-        store.current()?.read { cachedAnswerQueries.answer(workspace, key).executeAsOneOrNull() }?.let {
-            Fetched(withContext(parsing) { parse(it.body) }, instant(it.fetched_at))
+        store.current()?.read { cachedAnswerQueries.answer(workspace, asking.request.key).executeAsOneOrNull() }?.let {
+            Fetched(withContext(parsing) { parse(it.body, asking) }, instant(it.fetched_at))
         }
     } catch (e: CancellationException) {
         throw e

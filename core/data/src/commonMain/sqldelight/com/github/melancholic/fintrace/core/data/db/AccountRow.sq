@@ -69,3 +69,7 @@ DELETE FROM account_row WHERE workspace_id = ? AND layer = ?;
 
 setBalance:
 UPDATE account_row SET balance = ? WHERE id = ? AND layer = 0;
+
+-- The accounts Core has, and their currencies.
+pulledCurrencies:
+SELECT id, currency FROM account_row WHERE workspace_id = ? AND layer = 0;

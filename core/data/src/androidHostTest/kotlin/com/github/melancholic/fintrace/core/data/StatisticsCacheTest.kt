@@ -5,7 +5,6 @@ import com.github.melancholic.fintrace.core.data.db.Workspace
 import com.github.melancholic.fintrace.core.domain.AccountId
 import com.github.melancholic.fintrace.core.domain.Kind
 import com.github.melancholic.fintrace.core.domain.Period
-import com.github.melancholic.fintrace.core.domain.StatisticsFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -41,6 +40,8 @@ private fun request(
     kind: Kind? = null,
     includeTransfers: Boolean? = null,
 ) = StatisticsRequest(endpoint, Span.of(period), currency, accounts, granularity, kind, includeTransfers)
+
+private fun asked(request: StatisticsRequest) = Asking(request, null, LocalDate(2027, 2, 3), own = true, picked = emptySet())
 
 private fun month(number: Int) = request(Period.Month(YearMonth(2027, number)))
 
@@ -82,7 +83,7 @@ class StatisticsCacheTest {
         file.write { workspaceQueries.insertRow(Workspace("w1", 0, "Home", "ACTIVE", "EUR", 1, null, 1, null, null, pulledAt, 0)) }
     }
 
-    private fun read(request: StatisticsRequest) = runBlocking { cache.watch("w1", { request }) { it }.first() }
+    private fun read(request: StatisticsRequest) = runBlocking { cache.watch("w1", { asked(request) }) { body, _ -> body }.first() }
 
     @Test
     fun `the key is written in one order`() = assertEquals(
@@ -144,17 +145,6 @@ class StatisticsCacheTest {
     }
 
     @Test
-    fun `a filter without a currency takes the workspace's`() {
-        workspace(pulledAt = null)
-
-        onFile { file ->
-            assertEquals("EUR", file.read { currencyOf("w1", StatisticsFilter()) })
-            assertEquals("USD", file.read { currencyOf("w1", StatisticsFilter(currency = "USD")) })
-            assertNull(file.read { currencyOf("w2", StatisticsFilter()) })
-        }
-    }
-
-    @Test
     fun `an answer is read with the time it was fetched`() {
         assertNull(read(request()))
 
@@ -168,18 +158,19 @@ class StatisticsCacheTest {
     fun `an answer this version cannot read is none`() {
         keep(request())
 
-        assertNull(runBlocking { cache.watch("w1", { request() }) { error("unreadable") }.first() })
+        assertNull(runBlocking { cache.watch<String>("w1", { asked(request()) }) { _, _ -> error("unreadable") }.first() })
     }
 
     @Test
-    fun `no request is no answer`() = assertNull(runBlocking { cache.watch("w1", { null }) { it }.first() })
+    fun `no request is no answer`() = assertNull(runBlocking { cache.watch("w1", { null }) { body, _ -> body }.first() })
 
     @Test
     fun `a newer answer follows the first`(): Unit = runBlocking {
         val file = store.current()!!
         cache.keep(file, "w1", request(), "first", NOW)
         val seen = Channel<String?>(Channel.UNLIMITED)
-        val watching = launch(Dispatchers.Default) { cache.watch("w1", { request() }) { it }.collect { seen.send(it?.value) } }
+        val watching =
+            launch(Dispatchers.Default) { cache.watch("w1", { asked(request()) }) { body, _ -> body }.collect { seen.send(it?.value) } }
 
         withTimeout(5_000) {
             assertEquals("first", seen.receive())
