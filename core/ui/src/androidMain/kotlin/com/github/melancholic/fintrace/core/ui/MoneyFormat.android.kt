@@ -5,13 +5,19 @@ import android.icu.util.Currency
 import com.github.melancholic.fintrace.core.domain.Amount
 import java.math.BigDecimal
 
-internal actual fun formatMagnitude(amount: Amount, currency: String): String = with(NumberFormat.getCurrencyInstance()) {
+internal actual fun formatCurrency(
+    amount: Amount,
+    currency: String,
+    decimals: IntRange
+): String = with(NumberFormat.getCurrencyInstance()) {
     // First: it resets the decimals to the currency's own.
     this.currency = Currency.getInstance(currency)
-    minimumFractionDigits = 2
-    maximumFractionDigits = 4
+    minimumFractionDigits = decimals.first
+    maximumFractionDigits = decimals.last
     format(BigDecimal.valueOf(amount.tenThousandths, 4).abs())
 }
+
+internal actual fun formatPercent(whole: Long): String = NumberFormat.getPercentInstance().format(BigDecimal.valueOf(whole, 2))
 
 internal actual fun formatRate(rate: String): String = with(NumberFormat.getNumberInstance()) {
     maximumFractionDigits = 6

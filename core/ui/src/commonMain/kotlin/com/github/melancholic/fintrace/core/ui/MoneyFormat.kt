@@ -33,8 +33,15 @@ internal fun signOf(amount: Amount, sign: MoneySign): String = when (sign) {
     MoneySign.ALWAYS -> if (amount.tenThousandths > 0) "+" else signOf(amount, MoneySign.OWN)
 }
 
-// By the platform's own formatter in the phone's language, without a sign, two to four decimals.
-internal expect fun formatMagnitude(amount: Amount, currency: String): String
+// Two to four decimals.
+internal fun formatMagnitude(amount: Amount, currency: String): String = formatCurrency(amount, currency, 2..4)
+
+// By the platform's own formatter in the phone's language, without a sign.
+internal expect fun formatCurrency(
+    amount: Amount,
+    currency: String,
+    decimals: IntRange
+): String
 
 // Core's rate as it came, up to six decimals, in the phone's way of writing numbers.
 internal expect fun formatRate(rate: String): String
