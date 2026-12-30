@@ -1,0 +1,294 @@
+package com.github.melancholic.fintrace.feature.statistics
+
+import android.app.Application
+import android.content.ComponentName
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.github.melancholic.fintrace.core.domain.Amount
+import com.github.melancholic.fintrace.core.domain.Kind
+import com.github.melancholic.fintrace.core.domain.Period
+import com.github.melancholic.fintrace.core.domain.Ratio
+import com.github.melancholic.fintrace.core.domain.StatisticsFilter
+import com.github.melancholic.fintrace.core.fakes.FakeWorld
+import com.github.melancholic.fintrace.core.fakes.Scenario
+import com.github.melancholic.fintrace.core.ui.FintraceTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.YearMonth
+import org.junit.Before
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private val JANUARY = Period.Month(YearMonth(2027, 1))
+
+// The page as the fakes answer it, for one scenario and pick.
+private fun stateOf(
+    scenario: Scenario = Scenario.STATISTICS,
+    period: Period = JANUARY,
+    filter: StatisticsFilter = StatisticsFilter(),
+): StatisticsState = runBlocking {
+    val world = FakeWorld(scenario)
+    val workspace = world.ledger.openWorkspace().first()!!
+    val accounts = world.ledger.accounts(workspace.id).first()
+    val id = workspace.id
+    val statistics = world.statistics
+    statisticsState(
+        StatisticsPick(id, period, filter, world.clock.today.value, accounts.filterNot { it.pending }, workspace.defaultCurrency),
+        HeldAnswers(
+            statistics.cashFlow(id, period, filter).first(),
+            statistics.sixMonths(id, period, filter).first(),
+            statistics.balance(id, period, filter).first(),
+            statistics.categories(id, period, Kind.EXPENSE, filter).first(),
+            statistics.accounts(id, period, filter).first(),
+            statistics.weekdays(id, period, filter).first(),
+        ),
+        world.ledger.categories(id).first(),
+        accounts,
+    )
+}
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "en-rUS-w380dp-h891dp-xhdpi", application = Application::class)
+class StatisticsContentTest {
+    private var state by mutableStateOf<StatisticsState?>(null)
+    private val periods = mutableListOf<Period>()
+    private val filters = mutableListOf<StatisticsFilter>()
+
+    @Before
+    fun registerActivity() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app.packageName, ComponentActivity::class.java.name))
+    }
+
+    private fun ComposeUiTest.page(shown: StatisticsState = stateOf(), links: StatisticsLinks = StatisticsLinks()) {
+        state = shown
+        setContent {
+            FintraceTheme {
+                StatisticsContent(state, links, onPeriod = { periods += it }, onFilter = { filters += it }, onRefresh = {})
+            }
+        }
+    }
+
+    private fun ComposeUiTest.says(description: String) = onNodeWithContentDescription(description).assertExists()
+
+    private fun ComposeUiTest.texts(text: String) = onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
+
+    private fun ComposeUiTest.spoken(part: String) = onAllNodesWithContentDescription(part, substring = true).fetchSemanticsNodes().size
+
+    private fun ComposeUiTest.tap(text: String) {
+        onNodeWithText(text).performScrollTo().performClick()
+        waitForIdle()
+    }
+
+    @Test
+    fun `the cards come in the mock's order`() = runComposeUiTest {
+        page()
+
+        val tops = listOf("Balance", "Cash flow", "Top expenses", "Accounts on 31 Jan", "By weekday")
+            .map { onNodeWithText(it).getUnclippedBoundsInRoot().top }
+
+        assertEquals(tops.sorted(), tops)
+        assertTrue(onNodeWithContentDescription("Left over,", substring = true).getUnclippedBoundsInRoot().top < tops.first())
+    }
+
+    @Test
+    fun `what is left over is read with its share, then income and expenses`() = runComposeUiTest {
+        page()
+
+        says("Left over, €423.00, 21% of what came in")
+        says("Income, €2,000.00")
+        says("Expenses, €1,577.00")
+    }
+
+    @Test
+    fun `a share of income that Core did not give, or that is negative, is left out`() = runComposeUiTest {
+        val shown = stateOf()
+        val flow = shown.cashFlow!!
+        fun with(ratio: Ratio?) = shown.copy(cashFlow = flow.copy(total = flow.total.copy(netRatio = ratio)))
+        page(with(null))
+        assertEquals(0, texts("of what came in") + spoken("of what came in"))
+
+        state = with(Ratio(-500))
+        waitForIdle()
+
+        assertEquals(0, texts("of what came in") + spoken("of what came in"))
+    }
+
+    @Test
+    fun `one account picked says that its transfers are counted`() = runComposeUiTest {
+        val card = stateOf().pick.accounts.first()
+        page(stateOf(filter = StatisticsFilter(setOf(card.id))))
+
+        onNodeWithText("Transfers are counted").assertExists()
+    }
+
+    @Test
+    fun `a picked day takes the closing figure's place, and a button leads back`() = runComposeUiTest {
+        page()
+        assertEquals(1, spoken("since 31 Dec 2026"))
+
+        onNodeWithContentDescription("Balance by day").performSemanticsAction(SemanticsActions.SetProgress) { it(15f) }
+        waitForIdle()
+
+        onNodeWithText("Saturday 16 January").assertExists()
+        assertEquals(0, spoken("since 31 Dec"))
+
+        tap("Show the closing balance")
+
+        assertEquals(1, spoken("since 31 Dec 2026"))
+        assertEquals(0, texts("Show the closing balance"))
+    }
+
+    @Test
+    fun `picking a day leaves the chart where the finger is`() = runComposeUiTest {
+        page()
+        val chart = onNodeWithContentDescription("Balance by day")
+        val before = chart.getUnclippedBoundsInRoot().top
+
+        chart.performSemanticsAction(SemanticsActions.SetProgress) { it(15f) }
+        waitForIdle()
+
+        assertEquals(before, chart.getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
+    fun `the month of the period is picked, and another shows its own figures`() = runComposeUiTest {
+        page()
+        onNodeWithText("January 2027").assertExists()
+        says("Left over in January 2027, +€423.00, income €2,000.00, expenses €1,577.00")
+
+        onNodeWithContentDescription("November 2026", substring = true).performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+
+        onNodeWithContentDescription("November 2026: income", substring = true).assertIsSelected()
+        onAllNodesWithContentDescription("Left over in November 2026", substring = true).assertCountEquals(1)
+        assertEquals(emptyList(), periods)
+    }
+
+    @Test
+    fun `a top category reads in one piece`() = runComposeUiTest {
+        page()
+
+        says("Food, €708.00, 45%")
+        says("Rent, €600.00, 38%")
+        says("Clothes, €125.00, 8%")
+    }
+
+    @Test
+    fun `without Core's shares and changes the rows show none`() = runComposeUiTest {
+        page(stateOf(Scenario.STATISTICS_OLDER_CORE))
+
+        says("Food, €708.00")
+        assertEquals(0, spoken("change"))
+    }
+
+    @Test
+    fun `an average is written with two decimals`() = runComposeUiTest {
+        val shown = stateOf()
+        val weekdays = shown.weekdays!!
+        val monday = weekdays.weekdays.first().copy(average = Amount(228_333))
+        page(shown.copy(weekdays = weekdays.copy(weekdays = listOf(monday) + weekdays.weekdays.drop(1))))
+
+        says("Monday, €22.83")
+    }
+
+    @Test
+    fun `no rate for any account offers their currencies, and no card`() = runComposeUiTest {
+        page(stateOf(filter = StatisticsFilter(currency = "GEL")))
+
+        onNodeWithText("No exchange rate").assertExists()
+        assertEquals(0, texts("Balance") + texts("Cash flow") + texts("By weekday") + spoken("Balance by day"))
+
+        tap("Show USD accounts")
+
+        val usd = state!!.pick.accounts.filter { it.currency == "USD" }.map { it.id }.toSet()
+        assertEquals(listOf(StatisticsFilter(usd, "GEL")), filters)
+    }
+
+    @Test
+    fun `the filter a currency button hands back gives a page with figures`() = runComposeUiTest {
+        page(stateOf(filter = StatisticsFilter(currency = "GEL")))
+        tap("Show USD accounts")
+
+        state = stateOf(filter = filters.single())
+        waitForIdle()
+
+        assertNull(state!!.noRate)
+        onNodeWithText("No exchange rate").assertDoesNotExist()
+        says("Savings, ${'$'}1,210.00, change +${'$'}110.00")
+    }
+
+    @Test
+    fun `an answer not held leaves a placeholder where its card goes`() = runComposeUiTest {
+        page(stateOf().copy(cashFlow = null, balance = null, weekdays = null))
+
+        onAllNodesWithTag(PLACEHOLDER).assertCountEquals(3)
+        onNodeWithText("Top expenses").assertExists()
+        assertEquals(0, texts("By weekday") + spoken("Left over,"))
+    }
+
+    @Test
+    fun `no card leads anywhere until there is a page for it`() = runComposeUiTest {
+        page()
+
+        assertEquals(0, texts("By month") + texts("Habits"))
+        onAllNodesWithText("All").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a card given a way on shows its link`() = runComposeUiTest {
+        var opened = 0
+        page(links = StatisticsLinks(months = { opened++ }))
+
+        tap("By month")
+
+        assertEquals(1, opened)
+        onAllNodesWithText("All").assertCountEquals(0)
+    }
+
+    @Test
+    fun `old figures say their age and that pending entries are not in them`() = runComposeUiTest {
+        val shown = stateOf()
+        val at = kotlinx.datetime.LocalDateTime(2027, 2, 3, 9, 0)
+        page(shown.copy(age = Age(at, kotlin.time.Duration.parse("1h")), withoutPending = true))
+
+        onNodeWithText("As of 9:00", substring = true).assertExists()
+        onNodeWithText("1 h ago", substring = true).assertExists()
+        onNodeWithText("Pending entries are not in these figures").assertExists()
+    }
+
+    @Test
+    fun `a currency without a rate is named once`() = runComposeUiTest {
+        page(stateOf().copy(withoutRate = listOf("GEL", "RSD")))
+
+        onAllNodesWithText("GEL · RSD not included: no rate").assertCountEquals(1)
+    }
+}
