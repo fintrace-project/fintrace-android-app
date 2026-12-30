@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="month_statistics_title">Cash flow</string>
+    <string name="month_statistics_year">The list shows all of %1$s.</string>
+    <string name="month_statistics_no_entries">no income or expenses</string>
+    <string name="month_statistics_kept">%1$s kept</string>
+    <string name="month_statistics_overspent">spent more than came in</string>
+    <string name="month_statistics_show">Show this month</string>
+    <string name="month_statistics_spoken">%1$s, left over %2$s, income %3$s, expenses %4$s</string>
+    <string name="month_statistics_spoken_empty">%1$s, no income or expenses</string>
+</resources>

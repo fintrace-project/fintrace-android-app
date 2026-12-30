@@ -53,6 +53,7 @@ import com.github.melancholic.fintrace.feature.settings.SettingsScreen
 import com.github.melancholic.fintrace.feature.settings.WelcomeScreen
 import com.github.melancholic.fintrace.feature.statistics.CategoryStatisticsScreen
 import com.github.melancholic.fintrace.feature.statistics.HabitsScreen
+import com.github.melancholic.fintrace.feature.statistics.MonthStatisticsScreen
 import com.github.melancholic.fintrace.feature.statistics.StatisticsLinks
 import com.github.melancholic.fintrace.feature.statistics.StatisticsScreen
 import org.koin.compose.koinInject
@@ -132,8 +133,15 @@ internal fun Pages(
                     pickOwner = remember(entry) { navigation.getBackStackEntry(StatisticsTab) },
                     links = StatisticsLinks(
                         categories = { navigation.openForm(CategoryStatisticsRoute) },
+                        months = { navigation.openForm(MonthStatisticsRoute) },
                         habits = { navigation.openForm(HabitsRoute) },
                     ),
+                )
+            }
+            composable<MonthStatisticsRoute> { entry ->
+                MonthStatisticsScreen(
+                    pickOwner = remember(entry) { navigation.getBackStackEntry(StatisticsTab) },
+                    onBack = { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() },
                 )
             }
             composable<CategoryStatisticsRoute> { entry ->

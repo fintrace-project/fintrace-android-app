@@ -8,5 +8,6 @@ val statisticsModule: Module = module {
     viewModelOf(::StatisticsPickViewModel)
     viewModelOf(::StatisticsViewModel)
     viewModelOf(::CategoryStatisticsViewModel)
+    viewModelOf(::MonthStatisticsViewModel)
     viewModelOf(::HabitsViewModel)
 }

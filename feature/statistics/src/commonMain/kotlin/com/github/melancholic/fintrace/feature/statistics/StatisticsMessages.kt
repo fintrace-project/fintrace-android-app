@@ -54,6 +54,7 @@ internal fun InsteadPage(
     onFilter: (StatisticsFilter) -> Unit,
     onRefresh: () -> Unit,
     header: @Composable () -> Unit = {}, // the page's own choices, under the pickers
+    missing: Period = pick.period, // what is not held, where a page reads more than what was picked
 ) {
     when (instead) {
         is Instead.Pulling -> FirstPullPage(instead.stage, onRefresh)
@@ -61,7 +62,7 @@ internal fun InsteadPage(
         Instead.NoAccounts -> NoAccountsPage()
 
         is Instead.NotHeld -> UnderPickers(pick, onPeriod, onFilter, header) {
-            NotHeldPage(pick.period, instead, onPeriod, it)
+            NotHeldPage(missing, instead, onPeriod, it)
         }
 
         Instead.AccountsGone -> UnderPickers(pick, onPeriod, onFilter, header) { AccountsGonePage(it) }
