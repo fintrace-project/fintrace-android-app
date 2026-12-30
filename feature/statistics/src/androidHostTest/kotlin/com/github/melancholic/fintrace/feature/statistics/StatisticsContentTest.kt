@@ -209,6 +209,24 @@ class StatisticsContentTest {
         assertEquals(1 to 1, categories to accounts)
     }
 
+    // 200 dp: what a phone held sideways leaves a page between the system's bars and the tabs.
+    @Test
+    @Config(qualifiers = "en-rUS-w914dp-h200dp-land-xhdpi")
+    fun `a message too tall for the screen scrolls with its pickers to the button`() {
+        RuntimeEnvironment.setFontScale(2f)
+        runComposeUiTest {
+            page(notHeld())
+
+            onNodeWithText("Go to January 2027").performScrollTo().assertIsDisplayed().performClick()
+
+            assertEquals(listOf<Period>(JANUARY), periods)
+
+            state = stateOf(period = JULY).copy(noEntries = NoEntries(null, alone = true))
+            waitForIdle()
+            onNodeWithText("No income or expenses in this period.").performScrollTo().assertIsDisplayed()
+        }
+    }
+
     @Test
     fun `a picked day takes the closing figure's place, and a button leads back`() = runComposeUiTest {
         page()

@@ -78,12 +78,18 @@ fun ActionButton(
     }
 }
 
-// In the middle of the page, and scrolled where large text makes it taller than the page.
+// In the middle of the page, and scrolled where large text makes it taller than the page. Inside a column that
+// scrolls already it takes its own height.
 @Composable
 private fun CentredPage(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     BoxWithConstraints(modifier.fillMaxSize()) {
+        val scrolling = if (constraints.hasBoundedHeight) {
+            Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
+        } else {
+            Modifier
+        }
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp),
+            Modifier.fillMaxWidth().then(scrolling).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

@@ -80,7 +80,7 @@ fun StatisticsContent(
                     onPeriod,
                     onFilter,
                     header = { PageNotes(state) },
-                ) { NothingPage(state.pick.period, nothing, it) }
+                ) { NothingPage(state.pick.period, nothing) }
 
                 else -> Cards(state, links, onPeriod, onFilter)
             }
