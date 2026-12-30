@@ -24,3 +24,21 @@ DELETE FROM cached_answer WHERE workspace_id = ?;
 
 ofRequest:
 SELECT workspace_id, fetched_at FROM cached_answer WHERE request = ?;
+
+fetchedAt:
+SELECT fetched_at FROM cached_answer WHERE workspace_id = ? AND request = ?;
+
+answer:
+SELECT body, fetched_at FROM cached_answer WHERE workspace_id = ? AND request = ?;
+
+statisticsOfWorkspace:
+SELECT request, fetched_at FROM cached_answer WHERE workspace_id = ? AND request LIKE 'statistics/%';
+
+-- The oldest first, in bytes: length() of a TEXT counts characters.
+statisticsSizes:
+SELECT workspace_id, request, length(CAST(body AS BLOB)) AS bytes FROM cached_answer
+WHERE request LIKE 'statistics/%'
+ORDER BY fetched_at, request, workspace_id;
+
+deleteRequest:
+DELETE FROM cached_answer WHERE workspace_id = ? AND request = ?;
