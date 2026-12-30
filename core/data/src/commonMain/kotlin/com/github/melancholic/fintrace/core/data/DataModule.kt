@@ -69,6 +69,6 @@ val dataModule: Module = module {
     single<Sync> {
         val zone = { TimeZoneContext.System.currentTimeZone().id }
         val pull = CorePull(get(), get(), get(), get(), get(), get<CoreEngine>().engine, zone)
-        LocalSync(pull, get(), get<DataScope>().scope, background = get())
+        LocalSync(pull, get(), get<DataScope>().scope, prefetch = get<StatisticsFetch>()::prefetch, background = get())
     }
 }

@@ -21,6 +21,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
@@ -42,6 +43,7 @@ internal class LocalSync(
     private val store: LocalStore,
     private val scope: CoroutineScope,
     private val time: Clock = Clock.System,
+    private val prefetch: suspend () -> Unit = {},
     private val background: BackgroundWork = BackgroundWork {},
 ) : Sync {
     private val current = MutableStateFlow(SyncState())
@@ -49,6 +51,14 @@ internal class LocalSync(
 
     // Replay and pull never run at once (contracts 3.7).
     private val lock = Mutex()
+
+    // Whether a screen has asked since the last pass it was given. A background replay never does.
+    private val screenAsked = MutableStateFlow(false)
+
+    // Of the last pass for a screen. Outside the pass: neither its end nor the next one waits for it.
+    @Volatile
+    var prefetching: Job? = null
+        private set
 
     // Conflated: what is asked for during a pass makes one more.
     private val requests = Channel<Unit>(Channel.CONFLATED)
@@ -61,7 +71,7 @@ internal class LocalSync(
     // Nothing may escape these: a crash on Android, and a sync that never runs again.
     init {
         scope.launch {
-            for (request in requests) guarded("request") { run() }
+            for (request in requests) guarded("request") { pass(screenAsked.getAndUpdate { false }) }
         }
         scope.launch {
             guarded("sign-in") { store.users.filterNotNull().collect(::adopt) }
@@ -95,10 +105,15 @@ internal class LocalSync(
     }
 
     override fun request() {
+        screenAsked.value = true
         requests.trySend(Unit)
     }
 
-    override suspend fun run(): SyncState = lock.withLock {
+    override suspend fun run(): SyncState = pass(forScreen = false)
+
+    private suspend fun pass(forScreen: Boolean): SyncState = lock.withLock {
+        prefetching?.cancel()
+        var finished = false
         val user = store.user()
         user?.let(::adopt)
         current.update { it.copy(activity = SyncState.Activity.PULLING) }
@@ -109,6 +124,7 @@ internal class LocalSync(
             // Read here too: what is returned must not lag behind the watch.
             val counts = guarded("count") { store.current()?.read { counts() } ?: Counts() }
             store.userNow()?.let(::adopt)
+            finished = stopped == null && store.userNow() == user
             current.update {
                 // A pass that another user signed in during says nothing about theirs.
                 val theirs = store.userNow().let { now -> now != null && now != user }
@@ -121,23 +137,27 @@ internal class LocalSync(
             }
         } finally {
             // Whoever cancelled it, the pass is still wanted.
-            if (!currentCoroutineContext().isActive) request()
+            if (!currentCoroutineContext().isActive) requests.trySend(Unit)
             passes.update { it + 1 }
             current.update { it.copy(activity = SyncState.Activity.IDLE, pulled = null) }
         }
-        current.value.also { again(it) }
+        current.value.also {
+            again(it, forScreen)
+            // In the sync's own scope, for no screen waits for it.
+            if (forScreen && finished) prefetching = scope.launch { guarded("statistics") { prefetch() } }
+        }
     }
 
     private var waitingForClock: Job? = null
 
-    private suspend fun again(state: SyncState) {
+    private suspend fun again(state: SyncState, forScreen: Boolean) {
         waitingForClock?.cancel()
         val until = (state.stopped as? Stopped.Until)?.time
         if (until != null) {
             waitingForClock = scope.launch {
                 // Core's `Date` is cut to the second.
                 delay(until - time.now() + 1.seconds)
-                request()
+                if (forScreen) request() else requests.trySend(Unit)
             }
         }
         if (state.isWorthRetrying) guarded("background") { background.ask(newWrite = false) }

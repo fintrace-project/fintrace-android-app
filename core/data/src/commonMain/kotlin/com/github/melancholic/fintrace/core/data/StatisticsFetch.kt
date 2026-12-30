@@ -3,10 +3,12 @@ package com.github.melancholic.fintrace.core.data
 import com.github.melancholic.fintrace.core.api.CoreClient
 import com.github.melancholic.fintrace.core.api.CoreRefusal
 import com.github.melancholic.fintrace.core.api.contract.CategoryKind
+import com.github.melancholic.fintrace.core.data.db.LocalDatabase
 import com.github.melancholic.fintrace.core.domain.AccessTokens
 import com.github.melancholic.fintrace.core.domain.Chart
 import com.github.melancholic.fintrace.core.domain.Connection
 import com.github.melancholic.fintrace.core.domain.Kind
+import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.Session
 import com.github.melancholic.fintrace.core.domain.SessionState
 import com.github.melancholic.fintrace.core.domain.StatisticsFilter
@@ -22,10 +24,14 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.datetime.YearMonth
 import kotlinx.io.IOException
 import kotlin.time.Instant
+
+private fun LocalDatabase.openWorkspace() = ownerQueries.read().executeAsOneOrNull()?.open_workspace_id
 
 // The statistics page asks six. OkHttp opens five to one host by default, and the sync needs one of them.
 private const val AT_ONCE = 4
@@ -106,6 +112,29 @@ internal class StatisticsFetch(
         throw e
     } catch (e: Exception) {
         stopped(e)
+    }
+
+    // This month of the open workspace as the main page first shows it, given up once that workspace is left.
+    suspend fun prefetch(): Unit = coroutineScope {
+        val open = store.current()?.read { openWorkspace() } ?: return@coroutineScope
+        val today = cache.day(cache.now())
+        val month = Period.Month(YearMonth(today.year, today.month))
+        val charts = setOf(
+            Chart.CashFlow(month),
+            Chart.SixMonths(month),
+            Chart.Balance(month),
+            Chart.Categories(month, Kind.EXPENSE),
+            Chart.Accounts(month),
+            Chart.Weekdays(month),
+        )
+        val fetching = launch { refresh(WorkspaceId(open), StatisticsFilter(), charts) }
+        // Nothing open either once the user has signed out.
+        val leaving = launch {
+            store.watch<String?>(null) { openWorkspace() }.first { it != open }
+            fetching.cancel()
+        }
+        fetching.join()
+        leaving.cancel()
     }
 
     private suspend fun fetch(
