@@ -74,4 +74,13 @@ enum class Scenario {
 
     // WORKSPACES, where opening takes as long as behind a big save.
     SLOW_OPEN,
+
+    // ORDINARY with every category of the statistics' history.
+    STATISTICS,
+
+    // STATISTICS offline, with only January 2027's page and December's cash flow opened before.
+    STATISTICS_OFFLINE,
+
+    // STATISTICS from a Core that gives no category share, account change or ratio of converted money.
+    STATISTICS_OLDER_CORE,
 }

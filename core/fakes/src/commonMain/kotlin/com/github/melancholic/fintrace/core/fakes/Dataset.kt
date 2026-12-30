@@ -43,6 +43,7 @@ internal class Dataset(
     val listed: Boolean = true, // Core's list was fetched at least once
     val opened: Boolean = true, // the first book is the open workspace
     val openTakes: Duration = Duration.ZERO,
+    val statistics: StatisticsCache = StatisticsCache.ALL,
 )
 
 internal fun datasetOf(scenario: Scenario): Dataset {
@@ -190,7 +191,30 @@ internal fun datasetOf(scenario: Scenario): Dataset {
         }
 
         Scenario.SLOW_OPEN -> Dataset(threeBooks(), opened = false, openTakes = 5.seconds)
+
+        Scenario.STATISTICS -> Dataset(statisticsBooks())
+
+        Scenario.STATISTICS_OFFLINE -> Dataset(
+            statisticsBooks(),
+            sync = SyncState(stopped = Stopped.Offline, lastPassAt = anHourAgo),
+            statistics = StatisticsCache.PARTLY,
+        )
+
+        Scenario.STATISTICS_OLDER_CORE -> Dataset(statisticsBooks(), statistics = StatisticsCache.OLDER_CORE)
     }
+}
+
+private fun statisticsBooks(): List<Book> {
+    val household = Household()
+    val book = household.book
+    book.category("Coffee", Kind.EXPENSE, "icon.food.coffee", household.food)
+    listOf(
+        "Rent" to "icon.home.rent",
+        "Clothes" to "icon.shopping.clothes",
+        "Health" to "icon.health.medical",
+        "Subscriptions" to "icon.online.subscriptions",
+    ).forEach { (name, icon) -> book.category(name, Kind.EXPENSE, icon, book.expense) }
+    return listOf(book.build(), emptyBook(space = 2))
 }
 
 // An active, a new and an archived workspace.
@@ -250,10 +274,11 @@ private class Household(
     val card = book.account("Card", "EUR", "icon.finance.card")
     val cash = book.account("Cash", "EUR", "icon.finance.cash")
     val savings = book.account("Savings", "USD", "icon.finance.savings")
+    val food: CategoryRef
     val groceries: CategoryRef
 
     init {
-        val food = book.category("Food", Kind.EXPENSE, icon = null, book.expense)
+        food = book.category("Food", Kind.EXPENSE, icon = null, book.expense)
         groceries = book.category("Groceries", Kind.EXPENSE, "icon.food.groceries", food)
         val restaurants = book.category("Restaurants", Kind.EXPENSE, "icon.food.restaurant", food)
         val transport = book.category("Transport", Kind.EXPENSE, "icon.transport.public-transport", book.expense)
