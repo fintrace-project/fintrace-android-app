@@ -5,17 +5,29 @@ import platform.Foundation.NSDecimalNumber
 import platform.Foundation.NSNumberFormatter
 import platform.Foundation.NSNumberFormatterCurrencyStyle
 import platform.Foundation.NSNumberFormatterDecimalStyle
+import platform.Foundation.NSNumberFormatterPercentStyle
 
-internal actual fun formatMagnitude(amount: Amount, currency: String): String {
+internal actual fun formatCurrency(
+    amount: Amount,
+    currency: String,
+    decimals: IntRange
+): String {
     val value = amount.tenThousandths
     val formatter = NSNumberFormatter().apply {
         numberStyle = NSNumberFormatterCurrencyStyle
         currencyCode = currency
-        minimumFractionDigits = 2u
-        maximumFractionDigits = 4u
+        minimumFractionDigits = decimals.first.toULong()
+        maximumFractionDigits = decimals.last.toULong()
     }
     val magnitude = if (value < 0) 0uL - value.toULong() else value.toULong()
     val decimal = NSDecimalNumber.decimalNumberWithMantissa(magnitude, exponent = -4, isNegative = false)
+    return formatter.stringFromNumber(decimal).orEmpty()
+}
+
+internal actual fun formatPercent(whole: Long): String {
+    val formatter = NSNumberFormatter().apply { numberStyle = NSNumberFormatterPercentStyle }
+    // Only ever a magnitude: the minus is written by the caller.
+    val decimal = NSDecimalNumber.decimalNumberWithMantissa(whole.toULong(), exponent = -2, isNegative = false)
     return formatter.stringFromNumber(decimal).orEmpty()
 }
 
