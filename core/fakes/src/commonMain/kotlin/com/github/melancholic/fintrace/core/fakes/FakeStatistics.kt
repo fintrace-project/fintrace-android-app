@@ -148,10 +148,7 @@ internal class FakeStatistics(
         chart: Chart,
         filter: StatisticsFilter
     ): Boolean = cache != StatisticsCache.PARTLY ||
-        (
-            chart in HELD_PARTLY && filter.accounts.isEmpty() &&
-                (filter.currency ?: book.workspace.defaultCurrency) == book.workspace.defaultCurrency
-            )
+        (chart in HELD_PARTLY && filter.accounts.isEmpty() && book.targetOf(filter) == book.workspace.defaultCurrency)
 
     private fun <T> answer(
         workspace: WorkspaceId,
@@ -166,6 +163,10 @@ internal class FakeStatistics(
     }
 }
 
+// As core:data: the currency asked for only where an account of the workspace holds it.
+private fun Book.targetOf(filter: StatisticsFilter): String =
+    filter.currency?.takeIf { target -> accounts.any { !it.pending && it.currency == target } } ?: workspace.defaultCurrency
+
 // Every answer for one workspace under one filter.
 private class Answers(
     private val book: Book,
@@ -179,7 +180,7 @@ private class Answers(
     private val currencyOf = accounts.associate { it.id to it.currency }
     private val movements = history.movements.filter { it.account in currencyOf }
     private val ownCurrency = accounts.map { it.currency }.distinct().singleOrNull()
-    private val currency = ownCurrency ?: filter.currency ?: book.workspace.defaultCurrency
+    private val currency = ownCurrency ?: book.targetOf(filter)
 
     // Null where there is money and none of it has a rate, which is not zero.
     private fun sum(money: List<Money>): Long? {

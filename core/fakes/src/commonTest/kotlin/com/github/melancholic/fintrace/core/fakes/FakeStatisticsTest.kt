@@ -338,16 +338,27 @@ class FakeStatisticsTest {
 
     @Test
     fun `nothing in a period is zero, also where there is no rate to convert it at`() = runTest {
-        val world = FakeWorld(Scenario.STATISTICS)
-        val inLari = StatisticsFilter(currency = "GEL")
+        val world = FakeWorld(Scenario.STATISTICS_NO_RATE)
 
-        val flow = assertNotNull(world.cashFlow(JULY, inLari))
+        val flow = assertNotNull(world.cashFlow(JULY))
+        assertEquals("GEL", flow.currency)
         assertEquals(listOf(eur(0), eur(0), eur(0)), flow.total.run { listOf(income, expenses, net) })
         assertEquals(emptyList(), flow.withoutRate)
-        assertEquals(eur(0), world.balance(JULY, inLari).closing)
-        assertEquals(emptyList(), world.balance(JULY, inLari).withoutRate)
-        assertEquals(eur(0), world.weekdays(JULY, inLari).perDay)
-        assertTrue(world.days(JULY, inLari).days.all { it.spent == eur(0) })
+        assertEquals(eur(0), world.balance(JULY).closing)
+        assertEquals(emptyList(), world.balance(JULY).withoutRate)
+        assertEquals(eur(0), world.weekdays(JULY).perDay)
+        assertTrue(world.days(JULY).days.all { it.spent == eur(0) })
+    }
+
+    @Test
+    fun `a currency no account holds is not converted into, the workspace's own is`() = runTest {
+        val world = FakeWorld(Scenario.STATISTICS)
+
+        val flow = assertNotNull(world.cashFlow(JANUARY, StatisticsFilter(currency = "GEL")))
+
+        assertEquals("EUR", flow.currency)
+        assertEquals(eur(1_577), flow.total.expenses)
+        assertEquals(emptyList(), flow.withoutRate)
     }
 
     @Test
@@ -394,19 +405,18 @@ class FakeStatisticsTest {
 
     @Test
     fun `into a currency without a rate there is no amount, which is not zero`() = runTest {
-        val world = FakeWorld(Scenario.STATISTICS)
-        val inLari = StatisticsFilter(currency = "GEL")
+        val world = FakeWorld(Scenario.STATISTICS_NO_RATE)
 
-        val flow = assertNotNull(world.cashFlow(JANUARY, inLari))
+        val flow = assertNotNull(world.cashFlow(JANUARY))
         assertNull(flow.total.income)
         assertNull(flow.total.net)
         assertNull(flow.total.netRatio)
         assertEquals(listOf("EUR"), flow.withoutRate)
-        assertNull(world.balance(JANUARY, inLari).closing)
-        assertEquals(listOf("EUR", "USD"), world.balance(JANUARY, inLari).withoutRate)
-        assertNull(world.categories(JANUARY, filter = inLari).rows.first().total.amount)
-        assertNull(world.weekdays(JANUARY, inLari).perDay)
-        assertNull(world.days(JANUARY, inLari).days.first().spent)
+        assertNull(world.balance(JANUARY).closing)
+        assertEquals(listOf("EUR", "USD"), world.balance(JANUARY).withoutRate)
+        assertNull(world.categories(JANUARY).rows.first().total.amount)
+        assertNull(world.weekdays(JANUARY).perDay)
+        assertNull(world.days(JANUARY).days.first().spent)
     }
 
     @Test

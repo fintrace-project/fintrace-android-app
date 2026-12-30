@@ -338,10 +338,10 @@ class StatisticsViewModelTest {
 
     @Test
     fun `with no rate for any of several currencies the page says that, and names them`() = runTest {
-        val world = FakeWorld(Scenario.STATISTICS)
+        val world = FakeWorld(Scenario.STATISTICS_NO_RATE)
         val model = model(world)
 
-        model.show(world.pick(filter = StatisticsFilter(currency = "GEL")))
+        model.show(world.pick())
 
         assertEquals(listOf("EUR", "USD"), model.page.noRate)
     }
