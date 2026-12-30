@@ -1,18 +1,13 @@
 package com.github.melancholic.fintrace.composeapp
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -20,11 +15,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.toRoute
-import com.github.melancholic.fintrace.composeapp.resources.Res
-import com.github.melancholic.fintrace.composeapp.resources.page_not_built
-import com.github.melancholic.fintrace.composeapp.resources.page_settings
-import com.github.melancholic.fintrace.composeapp.resources.tab_operations
-import com.github.melancholic.fintrace.composeapp.resources.tab_statistics
 import com.github.melancholic.fintrace.core.domain.AccountId
 import com.github.melancholic.fintrace.core.domain.AnchorId
 import com.github.melancholic.fintrace.core.domain.FeedItem
@@ -33,7 +23,6 @@ import com.github.melancholic.fintrace.core.domain.RecordedBalance
 import com.github.melancholic.fintrace.core.domain.Transfer
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.core.domain.newId
-import com.github.melancholic.fintrace.core.ui.PageScaffold
 import com.github.melancholic.fintrace.core.ui.StatusTarget
 import com.github.melancholic.fintrace.feature.accounts.AccountActions
 import com.github.melancholic.fintrace.feature.accounts.AccountFormScreen
@@ -62,8 +51,7 @@ import com.github.melancholic.fintrace.feature.overview.OverviewScreen
 import com.github.melancholic.fintrace.feature.settings.ConnectionScreen
 import com.github.melancholic.fintrace.feature.settings.SettingsScreen
 import com.github.melancholic.fintrace.feature.settings.WelcomeScreen
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
+import com.github.melancholic.fintrace.feature.statistics.StatisticsScreen
 import org.koin.compose.koinInject
 
 @Composable
@@ -135,7 +123,10 @@ internal fun Pages(
             account(navigation, back)
         }
         navigation<StatisticsTab>(startDestination = StatisticsRoute) {
-            composable<StatisticsRoute> { Placeholder(Res.string.tab_statistics) }
+            composable<StatisticsRoute> { entry ->
+                // The tab's graph, so that every statistics page shares one period and filter.
+                StatisticsScreen(pickOwner = remember(entry) { navigation.getBackStackEntry(StatisticsTab) })
+            }
         }
 
         entryForm(navigation)
@@ -280,13 +271,4 @@ private fun editing(item: FeedItem, account: String? = null): EntryFormRoute = w
     is Operation -> EntryFormRoute(mode = FormMode.EDIT, id = item.id.value, accountId = account)
     is Transfer -> EntryFormRoute(transfer = true, mode = FormMode.EDIT, id = item.id.value, accountId = account)
     is RecordedBalance -> error("A recorded balance is not edited")
-}
-
-@Composable
-private fun Placeholder(title: StringResource, onBack: (() -> Unit)? = null) {
-    PageScaffold(stringResource(title), onBack = onBack) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets).padding(16.dp)) {
-            Text(stringResource(Res.string.page_not_built), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
 }

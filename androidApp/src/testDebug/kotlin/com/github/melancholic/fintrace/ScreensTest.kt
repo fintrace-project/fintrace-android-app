@@ -127,6 +127,23 @@ class ScreensTest {
     }
 
     @Test
+    fun `the statistics tab opens the page, and keeps the period picked there`() = app(Scenario.STATISTICS) {
+        open("Statistics")
+        shows("February 2027")
+        waitUntil(timeoutMillis = TIMEOUT) {
+            onAllNodesWithContentDescription("Left over,", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        onNodeWithContentDescription("The month before").performClick()
+        shows("January 2027")
+        open("Overview")
+        shows("Latest")
+        open("Statistics")
+
+        shows("January 2027")
+    }
+
+    @Test
     fun `a planned entry is not among the latest, and folded on its account's page`() = app(Scenario.ORDINARY) {
         shows("Latest")
         lacks("Monthly pass")
