@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="statistics_title">Statistics</string>
+    <string name="statistics_as_of">As of %1$s, %2$s</string>
+    <string name="statistics_ago_now">just now</string>
+    <string name="statistics_ago_minutes">%1$d min ago</string>
+    <string name="statistics_ago_hours">%1$d h ago</string>
+    <string name="statistics_ago_day">1 day ago</string>
+    <string name="statistics_ago_days">%1$d days ago</string>
+    <string name="statistics_without_pending">Pending entries are not in these figures</string>
+    <string name="statistics_without_rate">%1$s not included: no rate</string>
+
+    <string name="left_over">Left over</string>
+    <string name="left_over_of_income">%1$s of what came in</string>
+    <string name="income">Income</string>
+    <string name="expenses">Expenses</string>
+    <string name="transfers_counted">Transfers are counted</string>
+
+    <string name="no_rate_title">No exchange rate</string>
+    <string name="no_rate_text">There is no rate to add up these accounts. Choose those of one currency.</string>
+    <string name="no_rate_show">Show %1$s accounts</string>
+
+    <string name="balance">Balance</string>
+    <string name="balance_since">since %1$s</string>
+    <string name="balance_ratio_since">(%1$s) since %2$s</string>
+    <string name="balance_show_closing">Show the closing balance</string>
+
+    <string name="cash_flow">Cash flow</string>
+    <string name="cash_flow_by_month">By month</string>
+    <string name="cash_flow_picked">Left over in %1$s, %2$s, income %3$s, expenses %4$s</string>
+
+    <string name="top_expenses">Top expenses</string>
+    <string name="top_expenses_none">No expenses in this period</string>
+
+    <string name="accounts_on">Accounts on %1$s</string>
+    <string name="account_change">change %1$s</string>
+
+    <string name="by_weekday">By weekday</string>
+    <string name="habits">Habits</string>
+    <string name="weekday_most">You spend the most on %1$s, on average</string>
+    <string name="weekday_above">above average</string>
+    <string name="weekday_no_days">no days yet</string>
+    <string name="weekday_no_days_mark">—</string>
+
+    <string name="see_all">All</string>
+</resources>
