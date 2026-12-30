@@ -8,6 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -247,6 +250,27 @@ class CategoryStatisticsContentTest {
 
         onNodeWithText("€1,577.00").assertExists()
         assertEquals(0, texts("No expenses in this period"))
+    }
+
+    @Test
+    fun `the chosen half of the switch is filled with the accent, the other is not`() = runComposeUiTest {
+        var accent = Color.Unspecified
+        state = categoryStateOf()
+        setContent {
+            FintraceTheme {
+                accent = MaterialTheme.colorScheme.primary
+                CategoryStatisticsContent(state, CategoryStatisticsActions({}, {}, {}, {}, {}, {}, {}))
+            }
+        }
+
+        fun filled(label: String): Float {
+            val pixels = onNodeWithText(label).captureToImage().toPixelMap().buffer
+            return pixels.count { it == accent.toArgb() }.toFloat() / pixels.size
+        }
+
+        assertTrue(filled("Expenses") > 0.5f, "${filled("Expenses")}")
+        // Without an accent its letters are of the accent's ink, a few pixels of the half.
+        assertTrue(filled("Income") < 0.1f, "${filled("Income")}")
     }
 
     @Test
