@@ -49,6 +49,9 @@ internal data class AccountRoute(
     val accountId: String
 )
 
+@Serializable
+internal data object CategoryStatisticsRoute
+
 // Full screen, without the bar
 @Serializable
 internal data class EntryFormRoute(
