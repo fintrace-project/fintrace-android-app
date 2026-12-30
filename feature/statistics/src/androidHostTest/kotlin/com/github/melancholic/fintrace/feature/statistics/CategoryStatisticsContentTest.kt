@@ -34,6 +34,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import com.github.melancholic.fintrace.core.domain.CategoryId
+import com.github.melancholic.fintrace.core.domain.CategoryTree
 import com.github.melancholic.fintrace.core.domain.Kind
 import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.StatisticsFilter
@@ -93,6 +94,7 @@ class CategoryStatisticsContentTest {
     private var ups = 0
     private var refreshes = 0
     private val periods = mutableListOf<Period>()
+    private val filters = mutableListOf<StatisticsFilter>()
 
     @Before
     fun registerActivity() {
@@ -108,7 +110,7 @@ class CategoryStatisticsContentTest {
             { opened += it },
             { ups++ },
             { periods += it },
-            {},
+            { filters += it },
             { refreshes++ },
         )
         setContent { FintraceTheme { CategoryStatisticsContent(state, actions) } }
@@ -210,18 +212,47 @@ class CategoryStatisticsContentTest {
     }
 
     @Test
-    fun `no rate is said, never zero, and the currencies are named`() = runComposeUiTest {
-        page(categoryStateOf(Scenario.STATISTICS_NO_RATE))
+    fun `a row without a rate says so, never zero, and the currencies are named`() = runComposeUiTest {
+        val shown = categoryStateOf()
+        val rows = shown.figures!!.rows
+        val first = rows.first().let { it.copy(line = it.line.copy(amount = null, ratio = null)) }
+        page(shown.copy(figures = shown.figures.copy(rows = listOf(first) + rows.drop(1)), withoutRate = listOf("EUR")))
 
         onNodeWithContentDescription("Food, no rate").assertExists()
         onNodeWithText("EUR not included: no rate").assertExists()
-        assertEquals(0, texts("0.00") + spoken("0.00"))
+        assertEquals(0, texts("€0.00") + spoken("€0.00"))
+    }
+
+    @Test
+    fun `no rate for any account offers their currencies, as the other pages do`() = runComposeUiTest {
+        page(categoryStateOf(Scenario.STATISTICS_NO_RATE))
+
+        onNodeWithText("No exchange rate").assertExists()
+        assertEquals(0, spoken("Food,") + texts("not included"))
+
+        onNodeWithText("Show USD accounts").performScrollTo().performClick()
+
+        val usd = state!!.pick.accounts.filter { it.currency == "USD" }.map { it.id }.toSet()
+        assertEquals(listOf(StatisticsFilter(usd)), filters)
+    }
+
+    @Test
+    fun `categories the phone does not know are left out without claiming no expenses`() = runComposeUiTest {
+        val world = FakeWorld(Scenario.STATISTICS)
+        val totals = runBlocking {
+            val id = world.ledger.openWorkspace().first()!!.id
+            world.statistics.categories(id, Period.Month(YearMonth(2027, 1)), Kind.EXPENSE, StatisticsFilter()).first()!!.value
+        }
+        page(categoryStateOf().copy(figures = levelFigures(totals, CategoryTree(emptyList()), null)))
+
+        onNodeWithText("€1,577.00").assertExists()
+        assertEquals(0, texts("No expenses in this period"))
     }
 
     @Test
     fun `an empty branch says so for its kind`() = runComposeUiTest {
         val shown = categoryStateOf()
-        val nothing = shown.figures!!.copy(total = null, rows = emptyList())
+        val nothing = shown.figures!!.copy(total = null, rows = emptyList(), empty = true)
         page(shown.copy(figures = nothing))
         onNodeWithText("No expenses in this period").assertExists()
         assertEquals(0, texts("no rate"))
@@ -235,7 +266,7 @@ class CategoryStatisticsContentTest {
     @Test
     fun `an empty level offers the way back to all categories`() = runComposeUiTest {
         val shown = categoryStateOf(inside = "Food")
-        page(shown.copy(figures = shown.figures!!.copy(total = null, rows = emptyList())))
+        page(shown.copy(figures = shown.figures!!.copy(total = null, rows = emptyList(), empty = true)))
 
         onNodeWithText("Nothing in Food in this period").assertExists()
         onNodeWithText("All categories").performClick()

@@ -52,6 +52,8 @@ import com.github.melancholic.fintrace.feature.statistics.resources.habits
 import com.github.melancholic.fintrace.feature.statistics.resources.pick_account_archived
 import com.github.melancholic.fintrace.feature.statistics.resources.pick_accounts
 import com.github.melancholic.fintrace.feature.statistics.resources.see_all
+import com.github.melancholic.fintrace.feature.statistics.resources.see_all_accounts
+import com.github.melancholic.fintrace.feature.statistics.resources.see_all_expenses
 import com.github.melancholic.fintrace.feature.statistics.resources.top_expenses
 import com.github.melancholic.fintrace.feature.statistics.resources.top_expenses_none
 import com.github.melancholic.fintrace.feature.statistics.resources.weekday_above
@@ -111,8 +113,13 @@ internal fun ExpensesCardView(
     onAll: (() -> Unit)?
 ) {
     if (card == null) return Absent(stringResource(Res.string.top_expenses), 220.dp, ended)
-    StatisticsCard(stringResource(Res.string.top_expenses), stringResource(Res.string.see_all), onAll) {
-        if (card.rows.isEmpty()) {
+    StatisticsCard(
+        stringResource(Res.string.top_expenses),
+        stringResource(Res.string.see_all),
+        onAll,
+        stringResource(Res.string.see_all_expenses),
+    ) {
+        if (card.empty) {
             Text(stringResource(Res.string.top_expenses_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val shareWidth = shareWidth(card.rows)
@@ -172,7 +179,7 @@ internal fun AccountsCardView(
 ) {
     if (card == null) return Absent(stringResource(Res.string.pick_accounts), 200.dp, ended)
     val title = stringResource(Res.string.accounts_on, formatDate(card.asOf, today))
-    StatisticsCard(title, stringResource(Res.string.see_all), onAll) {
+    StatisticsCard(title, stringResource(Res.string.see_all), onAll, stringResource(Res.string.see_all_accounts)) {
         card.rows.forEach { AccountLine(it) }
     }
 }

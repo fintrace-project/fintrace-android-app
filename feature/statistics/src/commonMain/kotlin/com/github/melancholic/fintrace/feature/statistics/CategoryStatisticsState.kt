@@ -26,7 +26,8 @@ data class LevelFigures(
     val currency: String,
     val total: Amount?,
     val ratio: Ratio?, // of the level above; null at the top
-    val rows: List<LevelRow>, // none: nothing here in this period, and `total` says nothing
+    val rows: List<LevelRow>, // those of categories the phone knows
+    val empty: Boolean = rows.isEmpty(), // Core gave none: nothing here in this period, and `total` says nothing
 )
 
 data class CategoryStatisticsState(
@@ -40,7 +41,11 @@ data class CategoryStatisticsState(
     val refreshing: Boolean = false,
     val stopped: Stopped? = null, // as StatisticsState's
     val instead: Instead? = null,
-)
+) {
+    // As StatisticsState's: something was spent or earned, and none of it has a rate.
+    val noRate: List<String>?
+        get() = pick.accountCurrencies.takeIf { figures != null && !figures.empty && figures.total == null }
+}
 
 // Null for the top, and for a category the tree no longer has.
 fun openCategory(id: CategoryId?, tree: CategoryTree): OpenCategory? {
@@ -69,5 +74,11 @@ fun levelFigures(
     val own = at?.takeIf { level != null }?.let { row -> row.self?.let { row(row.id, it, own = true) } }
     val rows = (below.mapNotNull { row(it.id, it.total, own = false) } + listOfNotNull(own))
         .sortedByDescending { it.line.amount?.tenThousandths ?: Long.MIN_VALUE }
-    return LevelFigures(totals.currency, at?.total?.amount, at?.total?.ratio.takeIf { level != null }, rows)
+    return LevelFigures(
+        totals.currency,
+        at?.total?.amount,
+        at?.total?.ratio.takeIf { level != null },
+        rows,
+        empty = below.isEmpty() && (level == null || at?.self == null),
+    )
 }

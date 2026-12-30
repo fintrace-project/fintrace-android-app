@@ -121,13 +121,17 @@ fun CategoryStatisticsContent(state: CategoryStatisticsState?, actions: Category
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 PickControls(state.pick, actions.period, actions.filter)
-                Notes(state.age, state.pick.today, state.withoutPending, state.withoutRate)
+                val noRate = state.noRate
+                Notes(state.age, state.pick.today, state.withoutPending, state.withoutRate.takeIf { noRate == null }.orEmpty())
                 kinds()
                 val figures = state.figures
-                if (figures == null) {
-                    Absent(level?.name ?: stringResource(Res.string.category_statistics_title), 280.dp, ended = false)
-                } else {
-                    LevelCard(state.kind, level, figures, actions)
+                when {
+                    noRate != null -> NoRateCard(state.pick, noRate, actions.filter)
+
+                    figures == null ->
+                        Absent(level?.name ?: stringResource(Res.string.category_statistics_title), 280.dp, ended = false)
+
+                    else -> LevelCard(state.kind, level, figures, actions)
                 }
             }
         }
@@ -159,7 +163,7 @@ private fun LevelCard(
     actions: CategoryStatisticsActions,
 ) {
     StatisticsCard {
-        if (figures.rows.isEmpty()) {
+        if (figures.empty) {
             Nothing(kind, level, actions.up)
             return@StatisticsCard
         }

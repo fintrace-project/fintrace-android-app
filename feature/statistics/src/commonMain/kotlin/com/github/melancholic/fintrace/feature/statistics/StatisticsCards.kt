@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -83,6 +84,7 @@ internal fun StatisticsCard(
     title: String? = null,
     link: String? = null,
     onLink: (() -> Unit)? = null,
+    linkLabel: String? = null, // what a screen reader says the link does, where its text is not enough
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge) {
@@ -91,9 +93,10 @@ internal fun StatisticsCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                     if (link != null && onLink != null) {
+                        val labelled = linkLabel?.let { Modifier.semantics { onClick(it, action = null) } } ?: Modifier
                         TextButton(
                             onLink,
-                            Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp),
+                            labelled.heightIn(min = 48.dp).widthIn(min = 48.dp),
                             contentPadding = PaddingValues(start = 8.dp),
                         ) { Text(link) }
                     }
@@ -202,14 +205,19 @@ internal fun LeftOverCard(state: StatisticsState) {
             }
         }
         IncomeAndExpenses(total.income, total.expenses, flow.currency)
-        if (state.pick.filter.countsTransfers) {
-            Text(
-                stringResource(Res.string.transfers_counted),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
+        if (state.pick.filter.countsTransfers) TransfersCounted()
     }
+}
+
+// With one account picked, money moved to or from it is income or an expense.
+@Composable
+internal fun TransfersCounted(modifier: Modifier = Modifier) {
+    Text(
+        stringResource(Res.string.transfers_counted),
+        modifier,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable
@@ -224,7 +232,10 @@ internal fun BalanceCard(state: StatisticsState) {
         // The closing figures keep their space under a picked day's: the chart must not move under the finger.
         Box {
             val hidden = if (point == null) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}
-            Closing(history, (period as? Period.Dated)?.before ?: history.from, state.pick.today, hidden)
+            // Over all time `from` is the first month's first day, not the day the change is measured from.
+            val since = (period as? Period.Dated)?.let { formatDate(it.before, state.pick.today) }
+                ?: formatMonth(history.from.yearMonth)
+            Closing(history, since, hidden)
             if (point != null) PickedPoint(point, history.currency, byMonth, state.pick.today)
         }
         BalanceChart(history, byMonth, state.pick.today, point?.start, onPick = { picked = it.toString() })
@@ -253,16 +264,14 @@ private fun PickedPoint(
 @Composable
 private fun Closing(
     history: BalanceHistory,
-    since: LocalDate,
-    today: LocalDate,
+    since: String,
     modifier: Modifier
 ) {
     val closing = moneyWords(history.closing, history.currency)
     val change = history.change
-    val date = formatDate(since, today)
     val tail = history.changeRatio
-        ?.let { stringResource(Res.string.balance_ratio_since, formatRatio(it), date) }
-        ?: stringResource(Res.string.balance_since, date)
+        ?.let { stringResource(Res.string.balance_ratio_since, formatRatio(it), since) }
+        ?: stringResource(Res.string.balance_since, since)
     val words = if (change == null) {
         closing
     } else {
@@ -284,7 +293,11 @@ private fun Closing(
 }
 
 @Composable
-internal fun CashFlowCard(state: StatisticsState, onByMonth: (() -> Unit)?) {
+internal fun CashFlowCard(
+    state: StatisticsState,
+    onByMonth: (() -> Unit)?,
+    sayTransfers: Boolean = false, // where no card above says it
+) {
     val flow = state.sixMonths
         ?: return Absent(stringResource(Res.string.cash_flow), 330.dp, state.stopped != null)
     val period = state.pick.period
@@ -297,6 +310,7 @@ internal fun CashFlowCard(state: StatisticsState, onByMonth: (() -> Unit)?) {
         if (month != null) PickedMonth(month, flow.currency)
         CashFlowChart(flow, month?.month, onPick = { picked = it.toString() })
         Legend()
+        if (sayTransfers) TransfersCounted()
     }
 }
 

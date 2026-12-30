@@ -43,6 +43,8 @@
     <string name="weekday_no_days_mark">—</string>
 
     <string name="see_all">All</string>
+    <string name="see_all_expenses">Show all top expenses</string>
+    <string name="see_all_accounts">Show all accounts</string>
 
     <string name="statistics_loading">%1$s, loading</string>
     <string name="not_held_card">Not on the phone</string>

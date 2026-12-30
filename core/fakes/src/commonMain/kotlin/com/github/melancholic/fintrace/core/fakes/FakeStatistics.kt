@@ -288,7 +288,8 @@ private class Answers(
         return BalanceHistory(
             currency,
             withoutRate(now),
-            from,
+            // Core's `from` of all time is its month's first day; the change is still measured from [from].
+            if (period is Period.AllTime) LocalDate(from.year, from.month, 1) else from,
             points.map { (start, end) -> BalanceHistory.Point(start, sum(heldByCurrency(end))?.let(::Amount)) },
             closing?.let(::Amount),
             change?.let(::Amount),

@@ -66,7 +66,8 @@ data class Age(
 
 data class ExpensesCard(
     val currency: String,
-    val rows: List<ExpenseRow>,
+    val rows: List<ExpenseRow>, // those of categories the phone knows
+    val empty: Boolean = rows.isEmpty(), // Core gave none
 )
 
 data class ExpenseRow(
@@ -206,13 +207,13 @@ internal val HeldAnswers.noMoney: Boolean
 // The branch's largest top categories.
 private fun expensesOf(totals: CategoryTotals, tree: CategoryTree): ExpensesCard {
     val root = totals.rows.firstOrNull { it.parentId == null }?.id
-    val rows = totals.rows
-        .filter { root != null && it.parentId == root }
+    val top = totals.rows.filter { root != null && it.parentId == root }
+    val rows = top
         .sortedByDescending { it.total.amount?.tenThousandths ?: Long.MIN_VALUE }
         .mapNotNull { row ->
             tree[row.id]?.let { ExpenseRow(row.id, it.name, it.icon, row.total.amount, row.total.ratio) }
         }
-    return ExpensesCard(totals.currency, rows.take(TOP))
+    return ExpensesCard(totals.currency, rows.take(TOP), empty = top.isEmpty())
 }
 
 fun accountsOf(balances: AccountBalances, accounts: List<Account>): AccountsCard {

@@ -9,9 +9,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.github.melancholic.fintrace.core.domain.AccountId
 import com.github.melancholic.fintrace.core.domain.Amount
+import com.github.melancholic.fintrace.core.domain.CategoryTree
 import com.github.melancholic.fintrace.core.domain.Kind
 import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.Ratio
@@ -159,6 +163,50 @@ class StatisticsContentTest {
         page(stateOf(filter = StatisticsFilter(setOf(card.id))))
 
         onNodeWithText("Transfers are counted").assertExists()
+    }
+
+    @Test
+    fun `with money and no entries the cash flow card says that transfers are counted`() = runComposeUiTest {
+        val card = stateOf().pick.accounts.first()
+        page(stateOf(filter = StatisticsFilter(setOf(card.id))).copy(noEntries = NoEntries(null, alone = false)))
+
+        onNodeWithText("Transfers are counted").assertExists()
+    }
+
+    @Test
+    fun `over all time the change is said from a month, not from a day`() = runComposeUiTest {
+        page(stateOf(period = Period.AllTime))
+
+        assertEquals(1, spoken("since August 2026"))
+        assertEquals(0, spoken("since 1 Aug"))
+    }
+
+    @Test
+    fun `categories the phone does not know are left out without claiming no expenses`() = runComposeUiTest {
+        val world = FakeWorld(Scenario.STATISTICS)
+        val (answers, accounts) = runBlocking {
+            val workspace = world.ledger.openWorkspace().first()!!
+            val categories = world.statistics.categories(workspace.id, JANUARY, Kind.EXPENSE, StatisticsFilter()).first()
+            HeldAnswers(null, null, null, categories, null, null) to world.ledger.accounts(workspace.id).first()
+        }
+        page(statisticsState(stateOf().pick, answers, CategoryTree(emptyList()), accounts))
+
+        onNodeWithText("Top expenses").assertExists()
+        assertEquals(0, texts("No expenses in this period"))
+    }
+
+    @Test
+    fun `the two links to all are told apart by where they lead`() = runComposeUiTest {
+        var categories = 0
+        var accounts = 0
+        page(links = StatisticsLinks(categories = { categories++ }, accounts = { accounts++ }))
+        onAllNodesWithText("All").assertCountEquals(2)
+
+        fun labelled(label: String) = SemanticsMatcher(label) { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
+        onNode(labelled("Show all top expenses")).performScrollTo().performClick()
+        onNode(labelled("Show all accounts")).performScrollTo().performClick()
+
+        assertEquals(1 to 1, categories to accounts)
     }
 
     @Test

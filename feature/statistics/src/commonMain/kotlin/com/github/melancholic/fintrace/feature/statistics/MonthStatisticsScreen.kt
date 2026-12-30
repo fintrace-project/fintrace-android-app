@@ -54,11 +54,14 @@ import com.github.melancholic.fintrace.feature.statistics.resources.month_statis
 import com.github.melancholic.fintrace.feature.statistics.resources.month_statistics_no_entries
 import com.github.melancholic.fintrace.feature.statistics.resources.month_statistics_overspent
 import com.github.melancholic.fintrace.feature.statistics.resources.month_statistics_show
+import com.github.melancholic.fintrace.feature.statistics.resources.month_statistics_so_far
 import com.github.melancholic.fintrace.feature.statistics.resources.month_statistics_spoken
 import com.github.melancholic.fintrace.feature.statistics.resources.month_statistics_spoken_empty
+import com.github.melancholic.fintrace.feature.statistics.resources.month_statistics_spoken_running
 import com.github.melancholic.fintrace.feature.statistics.resources.month_statistics_title
 import com.github.melancholic.fintrace.feature.statistics.resources.month_statistics_year
 import kotlinx.datetime.YearMonth
+import kotlinx.datetime.yearMonth
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -124,6 +127,7 @@ private fun Words(state: MonthStatisticsState) {
             )
         }
         Notes(state.age, state.pick.today, state.withoutPending, state.withoutRate.takeIf { state.noRate == null }.orEmpty())
+        if (state.pick.filter.countsTransfers) TransfersCounted(Modifier.padding(horizontal = 4.dp))
     }
 }
 
@@ -156,7 +160,13 @@ private fun Months(state: MonthStatisticsState, actions: MonthStatisticsActions)
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
-                    MonthLine(row, figures.currency, (state.pick.period as? Period.Month)?.month == row.month, actions.month)
+                    MonthLine(
+                        row,
+                        figures.currency,
+                        picked = (state.pick.period as? Period.Month)?.month == row.month,
+                        running = state.pick.today.yearMonth == row.month,
+                        actions.month,
+                    )
                 }
             }
         }
@@ -186,9 +196,10 @@ private fun MonthLine(
     row: MonthRow,
     currency: String,
     picked: Boolean,
+    running: Boolean,
     onMonth: (YearMonth) -> Unit,
 ) {
-    val words = spoken(row, currency)
+    val words = spoken(row, currency, running)
     val show = stringResource(Res.string.month_statistics_show)
     Column(
         Modifier.fillMaxWidth()
@@ -210,6 +221,14 @@ private fun MonthLine(
                     Icon(painterResource(FintraceIcons.check), contentDescription = null, Modifier.padding(end = 4.dp).size(CHECK))
                 }
                 Text(formatShortMonth(row.month), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (running) {
+                    Text(
+                        stringResource(Res.string.month_statistics_so_far),
+                        Modifier.padding(start = 6.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
             if (flows == null) {
                 Text(
@@ -266,8 +285,13 @@ private fun kept(flows: Flows): String? {
 }
 
 @Composable
-private fun spoken(row: MonthRow, currency: String): String {
-    val name = formatMonth(row.month)
+private fun spoken(
+    row: MonthRow,
+    currency: String,
+    running: Boolean
+): String {
+    val month = formatMonth(row.month)
+    val name = if (running) stringResource(Res.string.month_statistics_spoken_running, month) else month
     val flows = row.flows ?: return stringResource(Res.string.month_statistics_spoken_empty, name)
     val words = stringResource(
         Res.string.month_statistics_spoken,

@@ -8,4 +8,6 @@
     <string name="month_statistics_show">Show this month</string>
     <string name="month_statistics_spoken">%1$s, left over %2$s, income %3$s, expenses %4$s</string>
     <string name="month_statistics_spoken_empty">%1$s, no income or expenses</string>
+    <string name="month_statistics_so_far">so far</string>
+    <string name="month_statistics_spoken_running">%1$s so far</string>
 </resources>
