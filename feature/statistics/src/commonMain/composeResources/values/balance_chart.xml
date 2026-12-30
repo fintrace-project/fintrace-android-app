@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="balance_by_day">Balance by day</string>
+    <string name="balance_by_month">Balance by month</string>
+    <string name="balance_at">%1$s: %2$s</string>
+    <string name="chart_no_rate">no rate</string>
+</resources>
