@@ -56,6 +56,9 @@ internal data object CategoryStatisticsRoute
 internal data object MonthStatisticsRoute
 
 @Serializable
+internal data object AccountStatisticsRoute
+
+@Serializable
 internal data object HabitsRoute
 
 // Full screen, without the bar

@@ -23,6 +23,7 @@ import kotlinx.datetime.yearMonth
 import kotlin.time.Duration
 
 private const val TOP = 3
+private const val MAIN_ACCOUNTS = 5
 
 // What the phone holds for one pick, as it came; null: never fetched.
 data class HeldAnswers(
@@ -133,7 +134,8 @@ fun statisticsState(
         sixMonths = sixMonths,
         balance = balance,
         expenses = totals?.let { expensesOf(it, categories) },
-        accounts = answers.accounts?.value?.let { accountsOf(it, accounts) },
+        // The card leads to the page that lists them all.
+        accounts = answers.accounts?.value?.let { accountsOf(it, accounts) }?.let { it.copy(rows = it.rows.take(MAIN_ACCOUNTS)) },
         weekdays = weekdays,
         withoutRate = listOfNotNull(
             cashFlow?.withoutRate,
@@ -203,7 +205,7 @@ private fun expensesOf(totals: CategoryTotals, tree: CategoryTree): ExpensesCard
     return ExpensesCard(totals.currency, rows.take(TOP))
 }
 
-private fun accountsOf(balances: AccountBalances, accounts: List<Account>): AccountsCard {
+fun accountsOf(balances: AccountBalances, accounts: List<Account>): AccountsCard {
     val rows = balances.rows.associateBy { it.id }
     return AccountsCard(
         balances.asOf,

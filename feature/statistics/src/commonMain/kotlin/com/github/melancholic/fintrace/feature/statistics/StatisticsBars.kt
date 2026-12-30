@@ -70,7 +70,7 @@ private val GAP = 12.dp
 private val NARROWEST_BAR = 64.dp
 
 @Composable
-private fun Bar(
+internal fun Bar(
     share: Float,
     color: Color,
     modifier: Modifier = Modifier
@@ -92,7 +92,7 @@ private fun Name(text: String) {
 }
 
 @Composable
-private fun widest(texts: List<String>, style: TextStyle): Dp {
+internal fun widest(texts: List<String>, style: TextStyle): Dp {
     val measurer = rememberTextMeasurer()
     val pixels = texts.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
     // A pixel more, so that rounding does not shrink the widest.
@@ -178,7 +178,7 @@ internal fun AccountsCardView(
 }
 
 @Composable
-private fun AccountLine(row: AccountRow) {
+internal fun AccountLine(row: AccountRow) {
     val currency = row.balance.currency
     val name = if (row.archived) stringResource(Res.string.pick_account_archived, row.name) else row.name
     val change = row.change?.let { stringResource(Res.string.account_change, moneyWords(it, currency, MoneySign.ALWAYS)) }
