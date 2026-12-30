@@ -117,7 +117,7 @@ fun HabitsContent(state: HabitsState?, actions: HabitsActions) {
                     actions.period,
                     actions.filter,
                     header = { HabitsNotes(state) },
-                ) { NothingPage(state.pick.period, nothing, it) }
+                ) { NothingPage(state.pick.period, nothing) }
 
                 else -> Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState())

@@ -104,7 +104,7 @@ fun MonthStatisticsContent(state: MonthStatisticsState?, actions: MonthStatistic
                     InsteadPage(instead, state.pick, actions.period, actions.filter, actions.refresh, missing = state.listed)
 
                 nothing != null -> UnderPickers(state.pick, actions.period, actions.filter, header = { Words(state) }) {
-                    NothingPage(state.listed, nothing, it)
+                    NothingPage(state.listed, nothing)
                 }
 
                 else -> Months(state, actions)

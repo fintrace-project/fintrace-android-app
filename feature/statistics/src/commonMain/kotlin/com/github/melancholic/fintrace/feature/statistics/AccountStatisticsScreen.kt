@@ -82,7 +82,7 @@ fun AccountStatisticsContent(state: AccountStatisticsState?, actions: AccountSta
                     actions.period,
                     actions.filter,
                     header = { AccountNotes(state) },
-                ) { NothingPage(state.pick.period, nothing, it) }
+                ) { NothingPage(state.pick.period, nothing) }
 
                 else -> Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState())

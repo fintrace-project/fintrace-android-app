@@ -3,6 +3,7 @@ package com.github.melancholic.fintrace.feature.statistics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -62,30 +63,38 @@ internal fun InsteadPage(
         Instead.NoAccounts -> NoAccountsPage()
 
         is Instead.NotHeld -> UnderPickers(pick, onPeriod, onFilter, header) {
-            NotHeldPage(missing, instead, onPeriod, it)
+            NotHeldPage(missing, instead, onPeriod)
         }
 
-        Instead.AccountsGone -> UnderPickers(pick, onPeriod, onFilter, header) { AccountsGonePage(it) }
+        Instead.AccountsGone -> UnderPickers(pick, onPeriod, onFilter, header) { AccountsGonePage() }
     }
 }
 
+// Scrolls as one, for a screen too low for it and for the pull that refreshes. [content] must not scroll itself.
 @Composable
 internal fun UnderPickers(
     pick: StatisticsPick,
     onPeriod: (Period) -> Unit,
     onFilter: (StatisticsFilter) -> Unit,
     header: @Composable () -> Unit,
-    content: @Composable (Modifier) -> Unit,
+    content: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            PickControls(pick, onPeriod, onFilter)
-            header()
+            Column(
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PickControls(pick, onPeriod, onFilter)
+                header()
+            }
+            content()
+            // Holds the content in the middle of what the pickers leave.
+            Spacer(Modifier)
         }
-        content(Modifier.weight(1f))
     }
 }
 
@@ -94,13 +103,11 @@ private fun NotHeldPage(
     period: Period,
     missing: Instead.NotHeld,
     onPeriod: (Period) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     EmptyState(
         FintraceIcons.cloudOff,
         stringResource(Res.string.not_held_title, periodName(period)),
-        modifier,
-        stringResource(Res.string.not_held_text),
+        text = stringResource(Res.string.not_held_text),
     ) {
         if (missing.why != Stopped.Offline) {
             Text(stoppedText(missing.why), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
@@ -126,12 +133,11 @@ private fun NoAccountsPage() {
 }
 
 @Composable
-private fun AccountsGonePage(modifier: Modifier = Modifier) {
+private fun AccountsGonePage() {
     EmptyState(
         FintraceIcons.wallet,
         stringResource(Res.string.accounts_gone_title),
-        modifier,
-        stringResource(Res.string.accounts_gone_text),
+        text = stringResource(Res.string.accounts_gone_text),
     )
 }
 
@@ -149,32 +155,26 @@ private fun nothingText(period: Period, nothing: NoEntries): String {
     return listOfNotNull(text, first).joinToString(" ")
 }
 
-// Scrolls, for large text and for the pull that refreshes.
+// For UnderPickers, which scrolls it.
 @Composable
-internal fun NothingPage(
-    period: Period,
-    nothing: NoEntries,
-    modifier: Modifier = Modifier
-) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                nothingTitle(period),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                nothingText(period, nothing),
-                Modifier.widthIn(max = 300.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
+internal fun NothingPage(period: Period, nothing: NoEntries) {
+    Column(
+        Modifier.fillMaxWidth().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            nothingTitle(period),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            nothingText(period, nothing),
+            Modifier.widthIn(max = 300.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
