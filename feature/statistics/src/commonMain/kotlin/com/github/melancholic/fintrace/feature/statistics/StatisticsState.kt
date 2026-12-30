@@ -21,6 +21,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.YearMonth
 import kotlinx.datetime.yearMonth
 import kotlin.time.Duration
+import kotlin.time.Instant
 
 private const val TOP = 3
 private const val MAIN_ACCOUNTS = 5
@@ -124,7 +125,6 @@ fun statisticsState(
     val balance = answers.balance?.value
     val totals = answers.categories?.value
     val weekdays = answers.weekdays?.value
-    val counted = accounts.filter { pick.filter.accounts.isEmpty() || it.id in pick.filter.accounts }
     // The balance tells it: a period's cash flow may lack a rate while what is held has one.
     val blank = balance?.let { it.closing == null }
         ?: cashFlow?.total?.let { it.income == null && it.expenses == null && it.net == null }
@@ -144,13 +144,13 @@ fun statisticsState(
             totals?.withoutRate,
             weekdays?.withoutRate,
         ).flatten().distinct().sorted(),
-        noRate = pick.accounts.map { it.currency }.distinct().sorted().takeIf { blank == true },
+        noRate = pick.accountCurrencies.takeIf { blank == true },
         age = age,
-        withoutPending = counted.any { it.balance.waiting > 0 },
+        withoutPending = pick.withoutPending(accounts),
         refreshing = refreshing,
         stopped = stopped,
         instead = insteadOf(pick, accounts, answers.any, answers.lastHeld, stopped, pulling),
-        noEntries = noEntriesOf(pick.period, answers),
+        noEntries = noEntriesOf(pick.period, answers.cashFlow, answers.allTime, alone = answers.noMoney),
     )
 }
 
@@ -178,20 +178,30 @@ internal fun insteadOf(
     else -> null
 }
 
-internal fun noEntriesOf(period: Period, answers: HeldAnswers): NoEntries? {
-    if (answers.cashFlow?.value?.empty != true) return null
-    val first = answers.allTime?.value
+// A page that does not ask for [cashFlow] gives [pulledAt]: one a pull has overtaken says nothing.
+internal fun noEntriesOf(
+    period: Period,
+    cashFlow: Fetched<CashFlow>?,
+    allTime: Fetched<CashFlow>?,
+    alone: Boolean,
+    pulledAt: Instant? = null,
+): NoEntries? {
+    if (cashFlow == null || !cashFlow.value.empty || (pulledAt != null && cashFlow.at < pulledAt)) return null
+    val first = allTime?.value
         ?.takeIf { !it.empty && period is Period.Dated && period.last < it.from }
-        ?.let { it.from.yearMonth }
-    // Zero everywhere in a held balance: a page of zeros says nothing more.
-    val balance = answers.balance?.value
-    val none = Amount(0)
-    val alone = balance != null &&
-        balance.points.all { it.balance == none } &&
-        balance.byCurrency.all { it.total.amount == none } &&
-        answers.accounts?.value?.rows.orEmpty().all { it.balance.amount == none }
+        ?.from?.yearMonth
     return NoEntries(first, alone)
 }
+
+// Zero everywhere in a held balance: a page of zeros says nothing more.
+internal val HeldAnswers.noMoney: Boolean
+    get() {
+        val history = balance?.value ?: return false
+        val none = Amount(0)
+        return history.points.all { it.balance == none } &&
+            history.byCurrency.all { it.total.amount == none } &&
+            accounts?.value?.rows.orEmpty().all { it.balance.amount == none }
+    }
 
 // The branch's largest top categories.
 private fun expensesOf(totals: CategoryTotals, tree: CategoryTree): ExpensesCard {

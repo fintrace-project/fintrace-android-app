@@ -4,6 +4,7 @@ import com.github.melancholic.fintrace.core.domain.AccountId
 import com.github.melancholic.fintrace.core.domain.Amount
 import com.github.melancholic.fintrace.core.domain.BalanceHistory
 import com.github.melancholic.fintrace.core.domain.Chart
+import com.github.melancholic.fintrace.core.domain.Fetched
 import com.github.melancholic.fintrace.core.domain.Money
 import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.Ratio
@@ -21,6 +22,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -359,6 +361,23 @@ class AccountStatisticsViewModelTest {
         model.show(world.pick(JULY))
 
         assertNotNull(model.page.noEntries)
+    }
+
+    @Test
+    fun `an empty cash flow that a pull has overtaken says nothing`() = runTest {
+        val overtaken = object : Statistics by world.statistics {
+            override fun cashFlow(
+                workspace: WorkspaceId,
+                period: Period,
+                filter: StatisticsFilter
+            ) = world.statistics.cashFlow(workspace, period, filter)
+                .map { held -> held?.let { Fetched(it.value, Instant.fromEpochSeconds(0)) } }
+        }
+        val model = model(statistics = overtaken)
+
+        model.show(world.pick(JULY))
+
+        assertNull(model.page.noEntries)
     }
 
     @Test

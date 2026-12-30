@@ -13,31 +13,13 @@ import com.github.melancholic.fintrace.core.domain.Sync
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
-import kotlin.time.Duration.Companion.seconds
-
-private data class AskedAccounts(
-    val workspace: WorkspaceId,
-    val period: Period,
-    val filter: StatisticsFilter,
-    val today: LocalDate,
-)
-
-private fun StatisticsPick.askedAccounts() = AskedAccounts(workspace, period, filter, today)
 
 class AccountStatisticsViewModel(
     private val statistics: Statistics,
@@ -45,48 +27,28 @@ class AccountStatisticsViewModel(
     private val sync: Sync,
     private val clock: PhoneClock,
 ) : ViewModel() {
-    private val shown = MutableStateFlow<StatisticsPick?>(null)
-    private val pulls = MutableStateFlow(0)
-    private val refreshing = MutableStateFlow(false)
+    private val requests = PageRequests(ledger, sync)
 
-    // Requests run only while this is collected, as StatisticsViewModel's.
     @OptIn(ExperimentalCoroutinesApi::class)
-    val state: StateFlow<AccountStatisticsState?> = shown.filterNotNull()
-        .map { it.askedAccounts() }
+    val state: StateFlow<AccountStatisticsState?> = requests.picks
+        .map { it.asked() }
         .distinctUntilChanged()
         .flatMapLatest(::page)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(LINGER.inWholeMilliseconds), null)
+        .whileShown(viewModelScope)
 
-    fun show(pick: StatisticsPick?) {
-        shown.value = pick ?: return
-    }
+    fun show(pick: StatisticsPick?) = requests.show(pick)
 
-    fun refresh() {
-        sync.request()
-        refreshing.value = true
-        pulls.update { it + 1 }
-    }
+    fun refresh() = requests.refresh()
 
-    private fun page(asked: AskedAccounts): Flow<AccountStatisticsState> = channelFlow {
-        val stopped = MutableStateFlow<Stopped?>(null)
+    private fun page(asked: Asked): Flow<AccountStatisticsState> {
         val charts = setOf(Chart.Accounts(asked.period), Chart.Balance(asked.period))
-        launch {
-            keepFetched(
-                ledger.pulledAt(asked.workspace),
-                pulls,
-                sync,
-                ask = { statistics.refresh(asked.workspace, asked.filter, charts) },
-                ended = { why ->
-                    stopped.value = why
-                    refreshing.value = false
-                },
-            )
+        return requests.page(asked.workspace, ask = { statistics.refresh(asked.workspace, asked.filter, charts) }) { stopped ->
+            content(asked, stopped)
         }
-        content(asked, stopped).collect { send(it) }
     }
 
-    private fun content(asked: AskedAccounts, stopped: Flow<Stopped?>): Flow<AccountStatisticsState> {
-        val (workspace, period, filter) = asked
+    private fun content(asked: Asked, stopped: Flow<Stopped?>): Flow<AccountStatisticsState> {
+        val (workspace, period, filter, today) = asked
         val answers = combine(
             statistics.accounts(workspace, period, filter),
             statistics.balance(workspace, period, filter),
@@ -98,11 +60,11 @@ class AccountStatisticsViewModel(
             HeldAnswers(cashFlow, null, balance, null, accounts, null, allTime, lastHeld)
         }
         return combine(
-            shown.filterNotNull().filter { it.askedAccounts() == asked },
+            requests.picks.filter { it.asked() == asked },
             answers,
             ledger.accounts(workspace),
             combine(sync.state, ledger.opened(workspace), everyMinute()) { sync, open, _ -> sync to open },
-            combine(refreshing, stopped, ::Pair),
+            combine(requests.refreshing, stopped, ::Pair),
         ) { pick, held, accounts, (sync, open), (refreshing, why) ->
             val card = held.accounts?.value?.let { accountsOf(it, accounts) }
             val history = held.balance?.value
@@ -120,14 +82,13 @@ class AccountStatisticsViewModel(
                 currencies = history?.let { currencyCard(it, card?.rows?.size) },
                 // Where nothing is added up, nothing is left out of it either.
                 withoutRate = history?.takeIf { it.closing != null }?.withoutRate.orEmpty(),
-                age = ageOf(listOfNotNull(held.accounts?.at, held.balance?.at), sync, open?.pulledAt, asked.today, clock),
-                withoutPending = accounts.any {
-                    (filter.accounts.isEmpty() || it.id in filter.accounts) && it.balance.waiting > 0
-                },
+                age = ageOf(listOfNotNull(held.accounts?.at, held.balance?.at), sync, open?.pulledAt, today, clock),
+                withoutPending = pick.withoutPending(accounts),
                 refreshing = refreshing,
                 stopped = why,
                 instead = instead,
-                noEntries = noEntriesOf(period, held)?.takeIf { it.alone },
+                noEntries = noEntriesOf(period, held.cashFlow, held.allTime, alone = held.noMoney, pulledAt = open?.pulledAt)
+                    ?.takeIf { it.alone },
             )
         }
     }
@@ -143,5 +104,3 @@ class AccountStatisticsViewModel(
             ) { accounts, balance -> period.takeIf { accounts != null && balance != null } }
         }
 }
-
-private val LINGER = 5.seconds

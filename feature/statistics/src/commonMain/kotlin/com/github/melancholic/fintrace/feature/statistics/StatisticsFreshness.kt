@@ -1,7 +1,9 @@
 package com.github.melancholic.fintrace.feature.statistics
 
 import com.github.melancholic.fintrace.core.domain.Ledger
+import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.PhoneClock
+import com.github.melancholic.fintrace.core.domain.StatisticsFilter
 import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.domain.Sync
 import com.github.melancholic.fintrace.core.domain.SyncState
@@ -9,14 +11,23 @@ import com.github.melancholic.fintrace.core.domain.Workspace
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.core.ui.FirstPull
 import com.github.melancholic.fintrace.core.ui.firstPull
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.asTimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -37,8 +48,63 @@ internal fun Ledger.pulledAt(workspace: WorkspaceId): Flow<Instant?> = opened(wo
 internal fun Workspace?.firstPullStage(sync: SyncState): FirstPull? =
     this?.takeIf { it.pulledAt == null }?.let { firstPull(it.status, sync) }
 
+// What the answers depend on: another of these is another set of requests.
+internal data class Asked(
+    val workspace: WorkspaceId,
+    val period: Period,
+    val filter: StatisticsFilter,
+    val today: LocalDate,
+)
+
+internal fun StatisticsPick.asked() = Asked(workspace, period, filter, today)
+
+// What one page was last shown, and the requests it makes for that.
+internal class PageRequests(
+    private val ledger: Ledger,
+    private val sync: Sync
+) {
+    private val shown = MutableStateFlow<StatisticsPick?>(null)
+    private val pulls = MutableStateFlow(0)
+    private val spinning = MutableStateFlow(false)
+
+    val picks: Flow<StatisticsPick> = shown.filterNotNull()
+    val refreshing: Flow<Boolean> = spinning
+
+    fun show(pick: StatisticsPick?) {
+        shown.value = pick ?: return
+    }
+
+    fun refresh() {
+        sync.request()
+        spinning.value = true
+        pulls.update { it + 1 }
+    }
+
+    // [content] gets why the last refresh left something out; null too until the first has ended.
+    fun <T> page(
+        workspace: WorkspaceId,
+        ask: suspend () -> Stopped?,
+        content: (stopped: Flow<Stopped?>) -> Flow<T>,
+    ): Flow<T> = channelFlow {
+        val stopped = MutableStateFlow<Stopped?>(null)
+        launch {
+            keepFetched(ledger.pulledAt(workspace), pulls, sync, ask) { why ->
+                stopped.value = why
+                spinning.value = false
+            }
+        }
+        content(stopped).collect { send(it) }
+    }
+}
+
+// Requests run only while this is collected, so leaving the page cancels them and opening it makes them again.
+internal fun <T> Flow<T>.whileShown(scope: CoroutineScope): StateFlow<T?> =
+    stateIn(scope, SharingStarted.WhileSubscribed(LINGER.inWholeMilliseconds), null)
+
+private val LINGER = 5.seconds
+
 // Asks on opening, after each pull and each of [byHand]; never returns.
-internal suspend fun keepFetched(
+private suspend fun keepFetched(
     pulledAt: Flow<Instant?>,
     byHand: Flow<Int>,
     sync: Sync,
