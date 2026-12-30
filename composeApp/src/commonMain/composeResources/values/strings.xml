@@ -10,7 +10,6 @@
     <string name="page_categories">Categories</string>
     <string name="page_refused">Refused</string>
     <string name="page_settings">Settings</string>
-    <string name="page_not_built">This page is not built yet.</string>
     <string name="broken_title">Your ledger cannot be opened</string>
     <string name="broken_text">The copy on this phone could not be read, and was kept as it is. If trying again does not help, sign out in Settings: that deletes it, with any changes not yet sent.</string>
     <string name="broken_retry">Try again</string>
