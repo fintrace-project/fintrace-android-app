@@ -38,7 +38,6 @@ import com.github.melancholic.fintrace.core.ui.resources.status_unavailable
 import com.github.melancholic.fintrace.core.ui.resources.status_until
 import com.github.melancholic.fintrace.core.ui.resources.status_waiting
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 // Where what the strip says is fixed.
@@ -99,7 +98,7 @@ private fun Syncing(progress: SyncState.Progress) {
     ) {
         Text(
             if (counted(progress)) {
-                pluralStringResource(Res.plurals.status_syncing, progress.of, progress.done, progress.of)
+                englishPluralStringResource(Res.plurals.status_syncing, progress.of, progress.done, progress.of)
             } else {
                 stringResource(Res.string.status_syncing_bar)
             },
@@ -120,8 +119,8 @@ private fun Line(
     val urgent = isUrgent(state)
     val parts = listOfNotNull(
         state.stopped?.let { stringResource(textOf(it)) },
-        state.refused.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.status_refused, it, it) },
-        state.waiting.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.status_waiting, it, it) },
+        state.refused.takeIf { it > 0 }?.let { englishPluralStringResource(Res.plurals.status_refused, it, it) },
+        state.waiting.takeIf { it > 0 }?.let { englishPluralStringResource(Res.plurals.status_waiting, it, it) },
     )
     Box(
         modifier

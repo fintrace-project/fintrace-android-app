@@ -82,6 +82,8 @@ and 429 aside), `NoVerdict` for any other answer that is not a success.
 - No real financial data in fixtures or screenshots.
 - Texts live in `composeResources/values/strings.xml` of the module that shows them; only the launcher label
   is an Android resource.
+- The text the app writes is in one language, English for now, whatever the phone's; only what a user named differs,
+  and system components (the date picker) are excepted. A formatter takes the app's locale, never the phone's.
 
 ## Commands
 

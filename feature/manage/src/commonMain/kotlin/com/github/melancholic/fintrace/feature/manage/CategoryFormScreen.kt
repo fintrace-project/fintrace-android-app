@@ -54,6 +54,7 @@ import com.github.melancholic.fintrace.core.ui.NameCard
 import com.github.melancholic.fintrace.core.ui.OptionRow
 import com.github.melancholic.fintrace.core.ui.RefusalNote
 import com.github.melancholic.fintrace.core.ui.SharedButtons
+import com.github.melancholic.fintrace.core.ui.englishPluralStringResource
 import com.github.melancholic.fintrace.core.ui.notRefusedText
 import com.github.melancholic.fintrace.core.ui.sendAgainText
 import com.github.melancholic.fintrace.feature.manage.resources.Res
@@ -82,7 +83,6 @@ import com.github.melancholic.fintrace.feature.manage.resources.category_subcate
 import com.github.melancholic.fintrace.feature.manage.resources.category_top_level
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -401,7 +401,7 @@ private fun ArchiveSheet(
             } else {
                 stringResource(Res.string.category_last_two, names.dropLast(1).joinToString(", "), names.last())
             }
-            Text(pluralStringResource(Res.plurals.category_archive_with, names.size, joined))
+            Text(englishPluralStringResource(Res.plurals.category_archive_with, names.size, joined))
         }
         val text = stringResource(Res.string.category_archive_text)
         Text(
