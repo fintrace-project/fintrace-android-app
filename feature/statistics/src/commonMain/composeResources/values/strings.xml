@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pick_month_before">The month before</string>
+    <string name="pick_month_after">The month after</string>
+    <string name="pick_year_before">The year before</string>
+    <string name="pick_year_after">The year after</string>
+    <string name="pick_period_change">Choose the period</string>
+    <string name="pick_month">Month</string>
+    <string name="pick_year">Year</string>
+    <string name="pick_all_time">All time</string>
+    <string name="pick_year_previous">Previous year</string>
+    <string name="pick_year_next">Next year</string>
+    <string name="pick_years">%1$d – %2$d</string>
+    <string name="pick_years_earlier">Earlier years</string>
+    <string name="pick_years_later">Later years</string>
+    <string name="pick_accounts">Accounts</string>
+    <string name="pick_accounts_change">Choose accounts</string>
+    <string name="pick_accounts_all">All accounts</string>
+    <string name="pick_accounts_gone">Choose accounts</string>
+    <string name="pick_accounts_count">%1$d accounts</string>
+    <string name="pick_accounts_every">All</string>
+    <string name="pick_account_archived">%1$s, archived</string>
+    <string name="pick_currency">Show in</string>
+    <string name="pick_accounts_show_one">Show 1 account</string>
+    <string name="pick_accounts_show">Show %1$d accounts</string>
+    <string name="pick_accounts_show_all">Show all accounts</string>
+</resources>
