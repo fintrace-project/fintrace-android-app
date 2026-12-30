@@ -42,3 +42,6 @@ UPDATE workspace SET balances_day = ? WHERE id = ?;
 
 deleteById:
 DELETE FROM workspace WHERE id = ?;
+
+byId:
+SELECT default_currency, pulled_at FROM workspace WHERE id = ?;
