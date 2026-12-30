@@ -3,9 +3,11 @@ package com.github.melancholic.fintrace.feature.statistics
 import android.app.Application
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -218,6 +220,27 @@ class StatisticsContentTest {
 
         says("Food, €708.00")
         assertEquals(0, spoken("change"))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h3000dp-xhdpi")
+    fun `every top category's track is as long as the next, at the largest text`() {
+        RuntimeEnvironment.setFontScale(2f)
+        runComposeUiTest {
+            var track = Color.Unspecified
+            state = stateOf()
+            setContent {
+                FintraceTheme {
+                    track = MaterialTheme.colorScheme.outlineVariant
+                    StatisticsContent(state, StatisticsLinks(), {}, {}, {})
+                }
+            }
+
+            val ends = listOf("Food", "Rent", "Clothes")
+                .map { trackEnd(onNodeWithContentDescription("$it, €", substring = true), track) }
+
+            assertEquals(1, ends.distinct().size, "$ends")
+        }
     }
 
     @Test
