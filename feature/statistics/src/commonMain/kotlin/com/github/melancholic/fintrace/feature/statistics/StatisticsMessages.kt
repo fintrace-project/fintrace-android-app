@@ -21,10 +21,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.github.melancholic.fintrace.core.domain.Period
+import com.github.melancholic.fintrace.core.domain.StatisticsFilter
 import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.ui.ActionButton
 import com.github.melancholic.fintrace.core.ui.EmptyState
 import com.github.melancholic.fintrace.core.ui.FintraceIcons
+import com.github.melancholic.fintrace.core.ui.FirstPullPage
 import com.github.melancholic.fintrace.core.ui.formatMonth
 import com.github.melancholic.fintrace.core.ui.stoppedText
 import com.github.melancholic.fintrace.feature.statistics.resources.Res
@@ -43,8 +45,51 @@ import com.github.melancholic.fintrace.feature.statistics.resources.nothing_titl
 import com.github.melancholic.fintrace.feature.statistics.resources.pick_all_time
 import org.jetbrains.compose.resources.stringResource
 
+// A message in place of a page's cards, under the pickers where picking can help.
 @Composable
-internal fun NotHeldPage(
+internal fun InsteadPage(
+    instead: Instead,
+    pick: StatisticsPick,
+    onPeriod: (Period) -> Unit,
+    onFilter: (StatisticsFilter) -> Unit,
+    onRefresh: () -> Unit,
+    header: @Composable () -> Unit = {}, // the page's own choices, under the pickers
+) {
+    when (instead) {
+        is Instead.Pulling -> FirstPullPage(instead.stage, onRefresh)
+
+        Instead.NoAccounts -> NoAccountsPage()
+
+        is Instead.NotHeld -> UnderPickers(pick, onPeriod, onFilter, header) {
+            NotHeldPage(pick.period, instead, onPeriod, it)
+        }
+
+        Instead.AccountsGone -> UnderPickers(pick, onPeriod, onFilter, header) { AccountsGonePage(it) }
+    }
+}
+
+@Composable
+internal fun UnderPickers(
+    pick: StatisticsPick,
+    onPeriod: (Period) -> Unit,
+    onFilter: (StatisticsFilter) -> Unit,
+    header: @Composable () -> Unit,
+    content: @Composable (Modifier) -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PickControls(pick, onPeriod, onFilter)
+            header()
+        }
+        content(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun NotHeldPage(
     period: Period,
     missing: Instead.NotHeld,
     onPeriod: (Period) -> Unit,
@@ -71,7 +116,7 @@ internal fun NotHeldPage(
 }
 
 @Composable
-internal fun NoAccountsPage() {
+private fun NoAccountsPage() {
     EmptyState(
         FintraceIcons.wallet,
         stringResource(Res.string.no_accounts_title),
@@ -80,7 +125,7 @@ internal fun NoAccountsPage() {
 }
 
 @Composable
-internal fun AccountsGonePage(modifier: Modifier = Modifier) {
+private fun AccountsGonePage(modifier: Modifier = Modifier) {
     EmptyState(
         FintraceIcons.wallet,
         stringResource(Res.string.accounts_gone_title),
