@@ -5,13 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,9 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -47,6 +41,7 @@ import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.StatisticsFilter
 import com.github.melancholic.fintrace.core.ui.FintraceIcons
 import com.github.melancholic.fintrace.core.ui.PageScaffold
+import com.github.melancholic.fintrace.core.ui.SegmentedChoice
 import com.github.melancholic.fintrace.core.ui.formatRatio
 import com.github.melancholic.fintrace.feature.statistics.resources.Res
 import com.github.melancholic.fintrace.feature.statistics.resources.category_statistics_all
@@ -138,21 +133,14 @@ fun CategoryStatisticsContent(state: CategoryStatisticsState?, actions: Category
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Kinds(chosen: Kind, onKind: (Kind) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.height(IntrinsicSize.Min)) {
-        listOf(Kind.EXPENSE, Kind.INCOME).forEachIndexed { index, kind ->
-            SegmentedButton(
-                selected = kind == chosen,
-                onClick = { onKind(kind) },
-                shape = SegmentedButtonDefaults.itemShape(index, 2),
-                modifier = Modifier.heightIn(min = 48.dp).fillMaxHeight(),
-                icon = {},
-                label = { Text(stringResource(if (kind == Kind.EXPENSE) Res.string.expenses else Res.string.income)) },
-            )
-        }
-    }
+    val kinds = listOf(Kind.EXPENSE, Kind.INCOME)
+    SegmentedChoice(
+        listOf(stringResource(Res.string.expenses), stringResource(Res.string.income)),
+        kinds.indexOf(chosen),
+        { onKind(kinds[it]) },
+    )
 }
 
 @Composable
