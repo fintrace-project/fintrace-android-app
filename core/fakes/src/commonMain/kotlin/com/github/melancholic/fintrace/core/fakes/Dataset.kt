@@ -201,6 +201,10 @@ internal fun datasetOf(scenario: Scenario): Dataset {
         )
 
         Scenario.STATISTICS_OLDER_CORE -> Dataset(statisticsBooks(), statistics = StatisticsCache.OLDER_CORE)
+
+        Scenario.STATISTICS_NO_RATE -> Dataset(
+            statisticsBooks().map { it.copy(workspace = it.workspace.copy(defaultCurrency = "GEL")) },
+        )
     }
 }
 

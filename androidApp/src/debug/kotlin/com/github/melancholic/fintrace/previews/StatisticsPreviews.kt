@@ -25,7 +25,7 @@ private fun OlderCore() = Statistics(Scenario.STATISTICS_OLDER_CORE)
 
 @PreviewLightDark
 @Composable
-private fun NoRate() = Statistics(Scenario.STATISTICS, StatisticsFilter(currency = "GEL"))
+private fun NoRate() = Statistics(Scenario.STATISTICS_NO_RATE)
 
 // January 2027, the mocks' month.
 @Composable

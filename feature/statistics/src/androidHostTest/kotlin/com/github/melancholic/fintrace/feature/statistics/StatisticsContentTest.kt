@@ -222,7 +222,7 @@ class StatisticsContentTest {
 
     @Test
     fun `no rate for any account offers their currencies, and no card`() = runComposeUiTest {
-        page(stateOf(filter = StatisticsFilter(currency = "GEL")))
+        page(stateOf(Scenario.STATISTICS_NO_RATE))
 
         onNodeWithText("No exchange rate").assertExists()
         assertEquals(0, texts("Balance") + texts("Cash flow") + texts("By weekday") + spoken("Balance by day"))
@@ -230,15 +230,15 @@ class StatisticsContentTest {
         tap("Show USD accounts")
 
         val usd = state!!.pick.accounts.filter { it.currency == "USD" }.map { it.id }.toSet()
-        assertEquals(listOf(StatisticsFilter(usd, "GEL")), filters)
+        assertEquals(listOf(StatisticsFilter(usd)), filters)
     }
 
     @Test
     fun `the filter a currency button hands back gives a page with figures`() = runComposeUiTest {
-        page(stateOf(filter = StatisticsFilter(currency = "GEL")))
+        page(stateOf(Scenario.STATISTICS_NO_RATE))
         tap("Show USD accounts")
 
-        state = stateOf(filter = filters.single())
+        state = stateOf(Scenario.STATISTICS_NO_RATE, filter = filters.single())
         waitForIdle()
 
         assertNull(state!!.noRate)

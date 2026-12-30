@@ -83,4 +83,7 @@ enum class Scenario {
 
     // STATISTICS from a Core that gives no category share, account change or ratio of converted money.
     STATISTICS_OLDER_CORE,
+
+    // STATISTICS whose own currency has no rate: nothing of its several currencies can be added up.
+    STATISTICS_NO_RATE,
 }
