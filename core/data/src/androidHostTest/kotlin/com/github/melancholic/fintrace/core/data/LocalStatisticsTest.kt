@@ -6,6 +6,7 @@ import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -34,7 +35,7 @@ class LocalStatisticsTest {
     private val files = TestFiles()
     private val scope = CoroutineScope(Dispatchers.Default)
     private val store = LocalStore(files, TestSession(), scope)
-    private val statistics = LocalStatistics(store)
+    private val statistics = LocalStatistics(store, StatisticsCache(store), MutableStateFlow(LocalDate(2027, 2, 3)))
 
     @AfterTest
     fun close() {

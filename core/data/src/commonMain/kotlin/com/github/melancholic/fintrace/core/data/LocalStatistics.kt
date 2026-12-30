@@ -15,8 +15,11 @@ import com.github.melancholic.fintrace.core.domain.StatisticsFilter
 import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.domain.Totals
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 private const val TOTALS = "balances/currencies?"
@@ -50,6 +53,8 @@ internal fun readTotals(body: String): Totals {
 
 internal class LocalStatistics(
     private val store: LocalStore,
+    private val cache: StatisticsCache,
+    private val today: StateFlow<LocalDate>,
 ) : Statistics {
     override fun totals(workspace: WorkspaceId): Flow<Fetched<Totals>?> = store.watch<Fetched<Totals>?>(null) {
         cachedAnswerQueries.latest(workspace.value, "$TOTALS%").executeAsOneOrNull()?.let {
@@ -59,50 +64,64 @@ internal class LocalStatistics(
         }
     }
 
+    // Asked again when the day changes: a period may have begun, and the six months may have moved.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> answers(
+        workspace: WorkspaceId,
+        chart: Chart,
+        filter: StatisticsFilter,
+        read: (String, Asking) -> T,
+    ): Flow<Fetched<T>?> = today.flatMapLatest { day ->
+        cache.watch(workspace.value, { asking(workspace.value, chart, filter, day) }, read)
+    }
+
     override fun cashFlow(
         workspace: WorkspaceId,
         period: Period,
         filter: StatisticsFilter
-    ) = flowOf(null)
+    ) = answers(workspace, Chart.CashFlow(period), filter, ::readCashFlow)
 
     override fun sixMonths(
         workspace: WorkspaceId,
         period: Period,
         filter: StatisticsFilter
-    ) = flowOf(null)
+    ) = answers(workspace, Chart.SixMonths(period), filter, ::readCashFlow)
 
     override fun balance(
         workspace: WorkspaceId,
         period: Period,
         filter: StatisticsFilter
-    ) = flowOf(null)
+    ) = answers(workspace, Chart.Balance(period), filter, ::readBalance)
 
     override fun categories(
         workspace: WorkspaceId,
         period: Period,
         kind: Kind,
-        filter: StatisticsFilter,
-    ) = flowOf(null)
+        filter: StatisticsFilter
+    ) = answers(workspace, Chart.Categories(period, kind), filter, ::readCategories)
 
     override fun accounts(
         workspace: WorkspaceId,
         period: Period,
         filter: StatisticsFilter
-    ) = flowOf(null)
+    ) = answers(workspace, Chart.Accounts(period), filter, ::readAccounts)
 
     override fun weekdays(
         workspace: WorkspaceId,
         period: Period,
         filter: StatisticsFilter
-    ) = flowOf(null)
+    ) = answers(workspace, Chart.Weekdays(period), filter, ::readWeekdays)
 
     override fun days(
         workspace: WorkspaceId,
         period: Period.Dated,
         filter: StatisticsFilter
-    ) = flowOf(null)
+    ) = answers(workspace, Chart.Days(period), filter, ::readDays)
 
-    override fun lastHeld(workspace: WorkspaceId, filter: StatisticsFilter) = flowOf(null)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun lastHeld(workspace: WorkspaceId, filter: StatisticsFilter): Flow<Period.Dated?> = today.flatMapLatest { day ->
+        store.watch<Period.Dated?>(null) { lastHeld(workspace.value, filter, day) }
+    }
 
     override suspend fun refresh(
         workspace: WorkspaceId,
