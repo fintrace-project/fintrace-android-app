@@ -1,0 +1,14 @@
+<resources>
+    <string name="habits_spending_days">Spending days</string>
+    <string name="habits_tap">Tap a day to read it</string>
+    <string name="habits_slide">Slide along a month to read a day</string>
+    <string name="habits_clear">Clear the day</string>
+    <string name="habits_less">Less</string>
+    <string name="habits_more">More</string>
+    <string name="habits_legend">The darker a day, the more was spent</string>
+    <string name="habits_day">%1$s, %2$s</string>
+    <string name="habits_day_not_come">%1$s, not come yet</string>
+    <string name="habits_day_not_held">%1$s, not on the phone</string>
+    <string name="habits_month">Spending in %1$s, by day</string>
+    <string name="habits_average">on an average day</string>
+</resources>

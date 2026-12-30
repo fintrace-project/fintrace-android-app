@@ -222,7 +222,7 @@ internal fun WeekdaysCard(
 }
 
 @Composable
-private fun WeekdayBars(averages: WeekdayAverages, most: Amount?) {
+internal fun WeekdayBars(averages: WeekdayAverages, most: Amount?) {
     val style = MaterialTheme.typography.bodySmall
     val strong = style.copy(fontWeight = FontWeight.SemiBold)
     val noDays = stringResource(Res.string.weekday_no_days_mark)
