@@ -117,10 +117,10 @@ class AccountStatisticsContentTest {
     }
 
     @Test
-    fun `over all time the change has no day to start from`() = runComposeUiTest {
+    fun `over all time an account has its balance alone`() = runComposeUiTest {
         page(accountsState(period = Period.AllTime))
 
-        onNodeWithText("Change over all time").assertExists()
+        assertEquals(0, texts("Change") + spoken("change "))
     }
 
     @Test

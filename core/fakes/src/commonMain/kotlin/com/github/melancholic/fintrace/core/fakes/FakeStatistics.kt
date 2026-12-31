@@ -343,13 +343,13 @@ private class Answers(
 
     fun accountsOf(period: Period): AccountBalances {
         val to = period.bounds(TODAY)!!.to
-        val before = if (period is Period.Dated) period.before else startOf(period, to)
+        val before = (period as? Period.Dated)?.before?.takeUnless { olderCore }
         return AccountBalances(
             to,
             accounts.map { account ->
                 val now = held(account, to)
-                val change = Amount(now.amount.tenThousandths - held(account, before).amount.tenThousandths)
-                AccountBalances.Row(account.id, now, change.takeUnless { olderCore })
+                val change = before?.let { Amount(now.amount.tenThousandths - held(account, it).amount.tenThousandths) }
+                AccountBalances.Row(account.id, now, change)
             },
         )
     }
