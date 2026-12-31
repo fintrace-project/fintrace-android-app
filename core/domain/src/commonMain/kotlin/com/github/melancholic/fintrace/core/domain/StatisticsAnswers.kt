@@ -101,6 +101,7 @@ data class DailySpending(
 ) {
     data class Day(
         val day: LocalDate,
-        val spent: Amount?
+        val spent: Amount?,
+        val apart: List<Money> = emptyList(), // each currency's own, where `spent` leaves one of them out
     )
 }

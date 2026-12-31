@@ -361,6 +361,17 @@ class StatisticsAnswersTest {
     }
 
     @Test
+    fun `a day with a currency that has no rate has each currency's own too`() {
+        ledger("e1" to "EUR", "g1" to "GEL")
+        val expense = converted(250, listOf("EUR"), "EUR" to 250, "GEL" to 40)
+        keep(Chart.Days(JANUARY), cashFlow(nothing, expense, expense))
+
+        val day = runBlocking { statistics.days(W1, JANUARY, StatisticsFilter()).first() }!!.value.days.single()
+
+        assertEquals(listOf(Money(amount(250), "EUR"), Money(amount(40), "GEL")), day.apart)
+    }
+
+    @Test
     fun `a period not begun is none`() {
         ledger("e1" to "EUR")
 

@@ -83,5 +83,11 @@ LEFT JOIN entry o ON o.id = e.id AND o.side = 'TARGET' AND e.side = 'SOURCE'
 LEFT JOIN account b ON b.id = o.account_id
 WHERE e.id = :id AND e.side <> 'TARGET';
 
+-- The days whose expenses a write not pulled yet changes: of the entry as it is now, and as Core had it.
+changedExpenseDays:
+SELECT DISTINCT r.local_day FROM entry_row r
+WHERE r.workspace_id = ? AND r.kind = 'EXPENSE'
+  AND EXISTS (SELECT 1 FROM entry_row l WHERE l.id = r.id AND l.layer = 1);
+
 deleteLayer:
 DELETE FROM entry_row WHERE workspace_id = ? AND layer = ?;

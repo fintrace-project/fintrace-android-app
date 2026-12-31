@@ -252,8 +252,9 @@ private class Answers(
         return Money(Amount(value), account.currency)
     }
 
-    private fun heldByCurrency(day: LocalDate): List<Money> = accounts
-        .map { held(it, day) }
+    private fun heldByCurrency(day: LocalDate): List<Money> = byCurrency(accounts.map { held(it, day) })
+
+    private fun byCurrency(money: List<Money>): List<Money> = money
         .groupBy({ it.currency }, { it.amount.tenThousandths })
         .map { (currency, values) -> Money(Amount(values.sum()), currency) }
         .sortedBy { it.currency }
@@ -386,7 +387,9 @@ private class Answers(
             currency,
             withoutRate(entries.map { it.money() }),
             days(period.first, to).map { day ->
-                DailySpending.Day(day, sum(byDay[day].orEmpty().map { it.money(-it.amount) })?.let(::Amount))
+                val spent = byDay[day].orEmpty().map { it.money(-it.amount) }
+                val apart = if (withoutRate(spent).isEmpty()) emptyList() else byCurrency(spent)
+                DailySpending.Day(day, sum(spent)?.let(::Amount), apart)
             },
         )
     }

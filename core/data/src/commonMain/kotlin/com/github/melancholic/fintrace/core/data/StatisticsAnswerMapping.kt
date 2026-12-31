@@ -62,6 +62,14 @@ private class Figures(
 
     private fun CurrencyAmountsResponse.own() = byCurrency.firstOrNull { it.currency == currency }
 
+    // Each currency's own where the converted figure leaves one of them out, else none.
+    fun apart(figure: CurrencyAmountsResponse): List<Money> {
+        if (asking.own) return emptyList()
+        val held = figure.byCurrency.filter { it.hasMoney() }
+        val covered = figure.converted?.coveredCurrencies.orEmpty()
+        return if (held.all { it.currency in covered }) emptyList() else held.map { Money(it.total.amount(), it.currency) }
+    }
+
     // Null only for money without a rate. Core has no converted zero either where it has no rate, and that is zero.
     fun amount(figure: CurrencyAmountsResponse): Amount? {
         if (asking.own) return figure.own()?.total?.amount() ?: ZERO
@@ -129,7 +137,7 @@ internal fun readCashFlow(body: String, asking: Asking): CashFlow {
 internal fun readDays(body: String, asking: Asking): DailySpending {
     val response = cashFlowBody(body)
     val figures = Figures(asking)
-    val days = response.buckets.map { DailySpending.Day(it.start, figures.amount(it.expense)) }
+    val days = response.buckets.map { DailySpending.Day(it.start, figures.amount(it.expense), figures.apart(it.expense)) }
     return DailySpending(figures.currency, figures.withoutRate, days)
 }
 

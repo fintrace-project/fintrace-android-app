@@ -114,7 +114,8 @@ internal class StatisticsFetch(
         stopped(e)
     }
 
-    // This month of the open workspace as the main page first shows it, given up once that workspace is left.
+    // This month of the open workspace as the main page first shows it, and its days for the feed's headings, given up
+    // once that workspace is left.
     suspend fun prefetch(): Unit = coroutineScope {
         val open = store.current()?.read { openWorkspace() } ?: return@coroutineScope
         val today = cache.day(cache.now())
@@ -126,6 +127,7 @@ internal class StatisticsFetch(
             Chart.Categories(month, Kind.EXPENSE),
             Chart.Accounts(month),
             Chart.Weekdays(month),
+            Chart.Days(month),
         )
         val fetching = launch { refresh(WorkspaceId(open), StatisticsFilter(), charts) }
         // Nothing open either once the user has signed out.

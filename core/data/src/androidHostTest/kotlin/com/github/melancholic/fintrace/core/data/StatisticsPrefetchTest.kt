@@ -1,5 +1,6 @@
 package com.github.melancholic.fintrace.core.data
 
+import com.github.melancholic.fintrace.core.api.contract.Granularity
 import com.github.melancholic.fintrace.core.domain.SessionState
 import com.github.melancholic.fintrace.core.domain.Stopped
 import com.github.melancholic.fintrace.core.domain.SyncState
@@ -102,6 +103,8 @@ class StatisticsPrefetchTest {
             ),
             held().map { it.endpoint to it.span }.toSet(),
         )
+        // For the feed's headings.
+        assertTrue(held().any { it.granularity == Granularity.DAY && it.endpoint == Endpoint.CASH_FLOW })
         assertTrue(held().all { it.accounts.isEmpty() })
     }
 
@@ -123,7 +126,7 @@ class StatisticsPrefetchTest {
         screenPass()
 
         // And the pull's own balances of the day.
-        assertEquals(7, asked().size)
+        assertEquals(8, asked().size)
     }
 
     @Test
@@ -134,7 +137,7 @@ class StatisticsPrefetchTest {
         screenPass()
 
         assertEquals(emptyList(), held("w1"))
-        assertEquals(6, held("w2").size)
+        assertEquals(7, held("w2").size)
     }
 
     @Test

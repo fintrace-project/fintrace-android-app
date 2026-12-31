@@ -129,6 +129,36 @@ class RebuildTest {
         assertEquals(emptyList(), feed())
     }
 
+    private fun changedDays() = database.entryRowQueries.changedExpenseDays("w1").executeAsList().toSet()
+
+    @Test
+    fun `an expense added, moved to another day or cancelled changes the days it was and is on`() {
+        assertEquals(emptySet(), changedDays())
+
+        applied(Write.CreateOperation(OperationId("o2"), expense(30)))
+        assertEquals(setOf("2027-02-03"), changedDays())
+
+        applied(Write.ReviseOperation(OperationId("o1"), expense(25, at = "2027-01-31T09:00:00+02:00")))
+        assertEquals(setOf("2027-01-31", "2027-02-02", "2027-02-03"), changedDays())
+
+        applied(Write.CancelOperation(OperationId("o1")))
+        assertEquals(setOf("2027-01-31", "2027-02-02", "2027-02-03"), changedDays())
+    }
+
+    @Test
+    fun `an income or a transfer changes no day's expenses, a landed expense does until it is pulled`() {
+        applied(
+            Write.CreateOperation(OperationId("o2"), expense(50, kind = Kind.INCOME)),
+            Write.CreateTransfer(TransferId("t1"), moved(10)),
+        )
+        assertEquals(emptySet(), changedDays())
+
+        queue(Write.CancelOperation(OperationId("o1")), state = "LANDED")
+        database.rebuild("w1")
+
+        assertEquals(setOf("2027-02-02"), changedDays())
+    }
+
     @Test
     fun `a transfer is made, changed and cancelled with both its sides`() {
         applied(Write.CreateTransfer(TransferId("t1"), moved(10, arriving = 11)))

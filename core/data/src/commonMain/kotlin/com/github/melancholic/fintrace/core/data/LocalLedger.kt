@@ -128,6 +128,10 @@ internal class LocalLedger(
         accountRef(account)?.let { anchors(it) }.orEmpty()
     }
 
+    override fun changedDays(workspace: WorkspaceId): Flow<Set<LocalDate>> = store.watch(emptySet()) {
+        entryRowQueries.changedExpenseDays(workspace.value).executeAsList().map(LocalDate::parse).toSet()
+    }
+
     override suspend fun operation(id: OperationId): Operation? = entry(id.value) as? Operation
 
     override suspend fun transfer(id: TransferId): Transfer? = entry(id.value) as? Transfer

@@ -92,6 +92,13 @@ class FakeWorld(
 
         override fun recordedBalances(account: AccountId) = books.map { balancesOf(it, account) }
 
+        override fun changedDays(workspace: WorkspaceId) = books.map { all ->
+            all.of(workspace)?.entries.orEmpty()
+                .filter { it is Operation && it.pending && it.kind == Kind.EXPENSE }
+                .map { it.at.day }
+                .toSet()
+        }
+
         override suspend fun operation(id: OperationId) = entries().filterIsInstance<Operation>().find { it.id == id }
 
         override suspend fun transfer(id: TransferId) = entries().filterIsInstance<Transfer>().find { it.id == id }
