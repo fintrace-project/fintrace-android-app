@@ -330,6 +330,33 @@ class ReplayTest {
         assertEquals(listOf("card" to "REFUSED"), states())
     }
 
+    @Test
+    fun `an unknown route keeps the deletion and what is behind it, and the phone still pulls`() {
+        submit(deleted("o1"), expense("o9"))
+        core.workspace().version++
+        core.workspace().accounts += "new" to "New"
+        core.onWrite = { _, _ -> with(core) { refusal(404, "ROUTE_NOT_FOUND") } }
+
+        assertEquals(Stopped.CoreOutdated, phone.pass())
+
+        assertEquals(listOf("o1" to "ATTEMPTED", "o9" to "WAITING"), states())
+        assertTrue(phone.seen().accounts.any { it.name == "New" })
+
+        core.onWrite = null
+        assertNull(phone.pass())
+        assertEquals(emptyList(), states())
+    }
+
+    @Test
+    fun `only NOT_FOUND says a deletion is done`() {
+        submit(deleted("o1"))
+        core.onWrite = { _, _ -> with(core) { refusal(404, "ADDED_LATER") } }
+
+        phone.pass()
+
+        assertEquals(listOf("ADDED_LATER"), refused().map { it.refusal.code })
+    }
+
     // The first write is refused while the others are already behind it.
     private fun refusedWithBehind(first: Write, vararg behind: Write) {
         submit(first)

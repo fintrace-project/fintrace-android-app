@@ -329,6 +329,7 @@ class CoreImportTest {
             answer { problem(409, "WORKSPACE_STATUS_X") } to refused("WORKSPACE_STATUS_X", traceId = "t1"),
             answer { problem(503, "CORE_UNAVAILABLE") } to refused("CORE_UNAVAILABLE", traceId = "t1"),
             answer { problem(429, "SLOW_DOWN") } to refused("SLOW_DOWN", traceId = "t1"),
+            answer { problem(404, "ROUTE_NOT_FOUND") } to refused("ROUTE_NOT_FOUND", traceId = "t1"),
             answer { json("<html>", 403, "text/html") } to refused("ACCESS_DENIED"),
             answer { problem(413, "UPLOAD_TOO_LARGE") } to stopped(Interruption.TOO_LARGE),
             answer { json("", 413, "text/html") } to stopped(Interruption.TOO_LARGE),

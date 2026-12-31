@@ -99,7 +99,7 @@ internal class Replay(
             settle(row) {
                 when {
                     row.isCreate && e.problem.code == "ID_TAKEN" -> landEarlier(row, write)
-                    row.isRemoval && e.status == 404 -> land(row)
+                    row.isRemoval && e.problem.code == "NOT_FOUND" -> land(row)
                     else -> refuse(row, write, e.problem)
                 }
             }

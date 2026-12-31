@@ -60,8 +60,8 @@ sign-in is not built yet.
 `core:api` generates models and API classes into `build/` from the `openapi.json` of the Core release
 `coreApiVersion` (`gradle.properties`), or from `-PcoreSpec=<path>`, relative to the repository root, for an
 unreleased one. Never edit or commit generated code; never copy a DTO by hand. `CoreClient` is the entry
-point, and every call throws by itself: `CoreRefusal` when Core refused the write (a 4xx with a code, 401, 403
-and 429 aside), `NoVerdict` for any other answer that is not a success.
+point, and every call throws by itself: `CoreRefusal` when Core refused the write (a 4xx with a code, 401, 403,
+429 and `ROUTE_NOT_FOUND` aside), `NoVerdict` for any other answer that is not a success.
 
 - A replay pauses on every exception but `CoreRefusal` and rethrows cancellation. **It reads the answer to a create
   for its id**: another one than the phone's means a Core that ignores the id sent. No other write's body is needed.

@@ -32,10 +32,15 @@ class CoreRefusal(
 class NoVerdict(
     val status: Int,
     val problem: Problem? = null,
-) : Exception("$status, no verdict of Core")
+) : Exception("$status, no verdict of Core") {
+    // Core or the BFF has no such endpoint: they and the app are of different versions.
+    val isUnknownRoute get() = problem?.code == ROUTE_NOT_FOUND
+}
 
 // A sign-in or a limit in the way, not the write itself.
 private val NOT_ABOUT_THE_WRITE = setOf(401, 403, 429)
+
+private const val ROUTE_NOT_FOUND = "ROUTE_NOT_FOUND"
 
 internal suspend fun requireSuccess(response: HttpResponse) {
     val status = response.status.value
@@ -51,10 +56,10 @@ internal suspend fun requireSuccess(response: HttpResponse) {
         throw NoVerdict(status)
     }
     val problem = if (type?.match(ContentType.Application.ProblemJson) == true) readProblem(response) else null
-    if (problem != null && problem.code.isNotBlank() && status in 400..499 && status !in NOT_ABOUT_THE_WRITE) {
-        throw CoreRefusal(status, problem)
-    }
-    throw NoVerdict(status, problem)
+    val noVerdict = NoVerdict(status, problem)
+    if (problem == null || problem.code.isBlank() || noVerdict.isUnknownRoute) throw noVerdict
+    if (status in 400..499 && status !in NOT_ABOUT_THE_WRITE) throw CoreRefusal(status, problem)
+    throw noVerdict
 }
 
 // Field by field: odd details must not cost a refusal its code.

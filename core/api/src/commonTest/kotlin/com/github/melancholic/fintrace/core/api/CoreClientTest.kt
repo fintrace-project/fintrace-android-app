@@ -22,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 private const val OPERATION = """{"cursor":"c1","id":"o1","accountId":"a1","currency":"EUR","categoryId":"k1",
@@ -194,6 +195,16 @@ class CoreClientTest {
                 assertEquals(code, answer.problem?.code)
                 assertEquals("tr-1", answer.problem?.traceId)
             }
+    }
+
+    @Test
+    fun `an unknown route is no verdict on the write`() = runTest {
+        val answer = assertFailsWith<NoVerdict> {
+            client(problem("ROUTE_NOT_FOUND"), HttpStatusCode.NotFound, PROBLEM_JSON).operations.cancelOperation("w1", "o1")
+        }
+
+        assertTrue(answer.isUnknownRoute)
+        assertEquals("tr-1", answer.problem?.traceId)
     }
 
     @Test

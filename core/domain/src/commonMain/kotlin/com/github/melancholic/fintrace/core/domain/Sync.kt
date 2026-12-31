@@ -60,7 +60,7 @@ sealed interface Stopped {
     // A queued write or an answer this version cannot read.
     data object AppOutdated : Stopped
 
-    // A create answered with an id not the phone's.
+    // A create answered with an id not the phone's, or an endpoint the server does not have.
     data object CoreOutdated : Stopped
 
     // Anything unexpected on the phone itself: while saving, or before a request left.

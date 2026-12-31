@@ -51,9 +51,10 @@ internal fun halting(e: Exception): Stopped? = when (e) {
     }
 
     is NoVerdict -> {
-        when (e.status) {
-            401 -> Stopped.SignInNeeded
-            403 -> Stopped.NoAccess(e.status)
+        when {
+            e.isUnknownRoute -> Stopped.CoreOutdated
+            e.status == 401 -> Stopped.SignInNeeded
+            e.status == 403 -> Stopped.NoAccess(e.status)
             else -> Stopped.Unavailable(e.status)
         }
     }
@@ -226,7 +227,7 @@ internal class CorePull(
             throw e
         } catch (e: Exception) {
             val stop = halting(e)
-            if (stop != null && !e.isServerError) throw e
+            if (stop != null && stop != Stopped.CoreOutdated && !e.isServerError) throw e
             stop ?: unexpected(e)
         }
 
