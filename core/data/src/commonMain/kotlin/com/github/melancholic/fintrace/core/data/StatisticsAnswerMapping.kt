@@ -26,8 +26,6 @@ import com.github.melancholic.fintrace.core.domain.WeekdayAverages
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.yearMonth
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
@@ -91,40 +89,29 @@ private class Figures(
         (if (asking.own) figure.own()?.changeRatio else figure.converted?.changeRatio)?.ratio()
 
     fun ratio(figure: CurrencyAmountsResponse): Ratio? = (if (asking.own) figure.own()?.ratio else figure.converted?.ratio)?.ratio()
+
+    fun netRatio(own: List<CurrencyRatioResponse>, converted: Decimal?): Ratio? =
+        (if (asking.own) own.firstOrNull { it.currency == currency }?.ratio else converted)?.ratio()
 }
 
-private fun JsonObject.present(name: String): JsonElement? = get(name)?.takeUnless { it is JsonNull }
-
-// The ratios below are read by name: an older Core leaves them out, and the pinned spec does not have them all.
-private fun Figures.netRatio(flows: JsonObject, own: Boolean): Ratio? = if (own) {
-    flows.present("netRatio")
-        ?.let { CoreJson.decodeFromJsonElement<List<CurrencyRatioResponse>>(it) }
-        ?.firstOrNull { it.currency == currency }
-        ?.ratio?.ratio()
-} else {
-    flows.present("convertedNetRatio")?.let { CoreJson.decodeFromJsonElement<Decimal>(it) }?.ratio()
-}
-
-private fun cashFlowBody(body: String): Pair<CashflowResponse, JsonObject> {
+private fun cashFlowBody(body: String): CashflowResponse {
     val json = CoreJson.parseToJsonElement(body).jsonObject
-    // A later spec requires a bucket's netRatio: an answer kept from an older Core must stay readable then.
+    // Required since Core 0.3.0: an answer from an older one, kept or new, must stay readable.
     val buckets = json.getValue("buckets").jsonArray.map { JsonObject(mapOf("netRatio" to JsonArray(emptyList())) + it.jsonObject) }
-    val filled = JsonObject(json + ("buckets" to JsonArray(buckets)))
-    return CoreJson.decodeFromJsonElement<CashflowResponse>(filled) to filled
+    return CoreJson.decodeFromJsonElement<CashflowResponse>(JsonObject(json + ("buckets" to JsonArray(buckets))))
 }
 
 internal fun readCashFlow(body: String, asking: Asking): CashFlow {
-    val (response, json) = cashFlowBody(body)
+    val response = cashFlowBody(body)
     val figures = Figures(asking)
-    val buckets = json.getValue("buckets").jsonArray
-    val months = response.buckets.zip(buckets) { bucket, raw ->
+    val months = response.buckets.map {
         CashFlow.Month(
-            bucket.start.yearMonth,
+            it.start.yearMonth,
             Flows(
-                income = figures.amount(bucket.income),
-                expenses = figures.amount(bucket.expense),
-                net = figures.amount(bucket.net),
-                netRatio = figures.netRatio(raw.jsonObject, asking.own),
+                income = figures.amount(it.income),
+                expenses = figures.amount(it.expense),
+                net = figures.amount(it.net),
+                netRatio = figures.netRatio(it.netRatio, it.convertedNetRatio),
             ),
         )
     }
@@ -133,14 +120,14 @@ internal fun readCashFlow(body: String, asking: Asking): CashFlow {
         income = figures.amount(totals.income),
         expenses = figures.amount(totals.expense),
         net = figures.amount(totals.net),
-        netRatio = figures.netRatio(json.getValue("totals").jsonObject, asking.own),
+        netRatio = figures.netRatio(totals.netRatio, totals.convertedNetRatio),
     )
     val empty = totals.count.all { it.count == 0L }
     return CashFlow(figures.currency, figures.withoutRate, empty, response.from, total, months)
 }
 
 internal fun readDays(body: String, asking: Asking): DailySpending {
-    val (response, _) = cashFlowBody(body)
+    val response = cashFlowBody(body)
     val figures = Figures(asking)
     val days = response.buckets.map { DailySpending.Day(it.start, figures.amount(it.expense)) }
     return DailySpending(figures.currency, figures.withoutRate, days)
@@ -186,15 +173,9 @@ internal fun readCategories(body: String, asking: Asking): CategoryTotals {
 }
 
 internal fun readAccounts(body: String, asking: Asking): AccountBalances {
-    val json = CoreJson.parseToJsonElement(body).jsonObject
-    val response = CoreJson.decodeFromJsonElement<BalancesByAccountsResponse>(json)
-    val rows = response.balances.zip(json.getValue("balances").jsonArray) { row, raw ->
-        AccountBalances.Row(
-            id = AccountId(row.accountId),
-            balance = Money(row.balance.amount(), row.currency),
-            // Not in the pinned spec.
-            change = raw.jsonObject.present("change")?.let { CoreJson.decodeFromJsonElement<Decimal>(it) }?.amount(),
-        )
+    val response = CoreJson.decodeFromString<BalancesByAccountsResponse>(body)
+    val rows = response.balances.map {
+        AccountBalances.Row(AccountId(it.accountId), Money(it.balance.amount(), it.currency), it.change?.amount())
     }
     return AccountBalances(response.asOf, rows.filter { asking.picked.isEmpty() || it.id in asking.picked })
 }
