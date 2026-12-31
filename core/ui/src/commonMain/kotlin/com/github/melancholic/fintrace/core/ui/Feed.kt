@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +63,7 @@ import com.github.melancholic.fintrace.core.ui.resources.feed_planned_count
 import com.github.melancholic.fintrace.core.ui.resources.feed_planned_next
 import com.github.melancholic.fintrace.core.ui.resources.feed_planned_open
 import com.github.melancholic.fintrace.core.ui.resources.feed_rate
+import com.github.melancholic.fintrace.core.ui.resources.feed_spent
 import com.github.melancholic.fintrace.core.ui.resources.feed_transfer
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.DrawableResource
@@ -82,13 +84,15 @@ fun DayPanel(
     date: LocalDate,
     today: LocalDate,
     modifier: Modifier = Modifier,
+    spent: List<Money> = emptyList(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(modifier.fillMaxWidth(), shape = DAY_SHAPE) {
         Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FlowRow(
-                Modifier.padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                // A planned day has nothing spent: its mark stays by the date.
+                horizontalArrangement = if (spent.isEmpty()) Arrangement.spacedBy(8.dp) else Arrangement.SpaceBetween,
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -106,8 +110,26 @@ fun DayPanel(
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
+                if (spent.isNotEmpty()) Spent(spent)
             }
             content()
+        }
+    }
+}
+
+// One figure, or a few where a rate is missing. Quiet: the entries under it have the colour.
+@Composable
+private fun Spent(spent: List<Money>) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        spent.forEach { money ->
+            val spoken = stringResource(Res.string.feed_spent, formatMoney(money))
+            MoneyText(
+                money,
+                Modifier.semantics { contentDescription = spoken },
+                sign = MoneySign.MINUS,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

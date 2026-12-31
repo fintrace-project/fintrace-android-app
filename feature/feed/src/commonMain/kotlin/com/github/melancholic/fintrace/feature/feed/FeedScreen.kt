@@ -58,6 +58,7 @@ fun FeedContent(
                         onOlder = onOlder,
                         none = stringResource(Res.string.feed_none),
                         modifier = page,
+                        spent = state.spent,
                         onOpen = onEntry.takeIf { state.editable },
                     )
                 }

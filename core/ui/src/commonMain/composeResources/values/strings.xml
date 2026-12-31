@@ -9,6 +9,7 @@
     <string name="feed_transfer">Transfer</string>
     <string name="feed_rate">Rate %1$s</string>
     <string name="feed_pending">Pending</string>
+    <string name="feed_spent">Spent %1$s</string>
     <string name="feed_balance">Balance recorded</string>
     <string name="feed_gap">Not accounted for</string>
     <string name="feed_book">Book it as an operation</string>

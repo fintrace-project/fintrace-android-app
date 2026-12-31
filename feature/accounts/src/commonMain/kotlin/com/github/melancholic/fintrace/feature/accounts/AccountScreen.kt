@@ -139,6 +139,7 @@ private fun Entries(
         onOlder = page.older,
         none = stringResource(Res.string.account_no_entries),
         modifier = Modifier.padding(insets),
+        spent = state.spent,
         own = state.account.id,
         onOpen = actions.entry.takeIf { state.editable },
         onBalance = { balance: RecordedBalance -> page.open(balance.id) }.takeIf { state.writable },

@@ -23,12 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.melancholic.fintrace.core.domain.AccountId
 import com.github.melancholic.fintrace.core.domain.FeedItem
+import com.github.melancholic.fintrace.core.domain.Money
 import com.github.melancholic.fintrace.core.domain.RecordedBalance
 import kotlinx.datetime.LocalDate
 
 /**
  * A feed by days, with what is planned folded into one line above the rest.
  * [own] is the account whose feed it is, as in [FeedRow]. A recorded balance and its difference open [onBalance].
+ * [spent] is what stands in a day's heading, from [FeedSpending].
  */
 @Composable
 fun FeedList(
@@ -39,6 +41,7 @@ fun FeedList(
     onOlder: () -> Unit,
     none: String,
     modifier: Modifier = Modifier,
+    spent: Map<LocalDate, List<Money>> = emptyMap(),
     own: AccountId? = null,
     onOpen: ((FeedItem) -> Unit)? = null,
     onBalance: ((RecordedBalance) -> Unit)? = null,
@@ -49,7 +52,7 @@ fun FeedList(
     val days: LazyListScope.(String, List<FeedItem>) -> Unit = { list, entries ->
         // A day can be in both lists: a balance recorded in a zone ahead is past, while an entry of that day is planned.
         items(entries.groupBy { it.at.day }.toList(), key = { "$list-${it.first}" }) { (day, ofDay) ->
-            DayPanel(day, today) {
+            DayPanel(day, today, spent = spent[day].orEmpty()) {
                 ofDay.forEach { entry ->
                     val balance = entry as? RecordedBalance
                     val openBalance: (() -> Unit)? = balance?.let { onBalance?.let { open -> { open(balance) } } }

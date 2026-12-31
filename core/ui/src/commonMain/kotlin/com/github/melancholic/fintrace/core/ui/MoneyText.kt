@@ -24,13 +24,14 @@ fun MoneyText(
     modifier: Modifier = Modifier,
     sign: MoneySign = MoneySign.OWN,
     style: TextStyle = LocalTextStyle.current,
+    color: Color? = null, // null: the sign's
 ) {
-    val color = when (sign) {
+    val own = when (sign) {
         MoneySign.PLUS -> FintraceTheme.colors.positive
         MoneySign.MINUS -> FintraceTheme.colors.negative
         MoneySign.OWN, MoneySign.ALWAYS -> Color.Unspecified
     }
-    Figure(formatMoney(money, sign), modifier, color, style)
+    Figure(formatMoney(money, sign), modifier, color ?: own, style)
 }
 
 @Composable

@@ -11,14 +11,18 @@ import com.github.melancholic.fintrace.core.domain.Booking
 import com.github.melancholic.fintrace.core.domain.FeedItem
 import com.github.melancholic.fintrace.core.domain.FeedPage
 import com.github.melancholic.fintrace.core.domain.Ledger
+import com.github.melancholic.fintrace.core.domain.Money
 import com.github.melancholic.fintrace.core.domain.Outbox
 import com.github.melancholic.fintrace.core.domain.PhoneClock
 import com.github.melancholic.fintrace.core.domain.RecordedBalance
+import com.github.melancholic.fintrace.core.domain.Statistics
+import com.github.melancholic.fintrace.core.domain.StatisticsFilter
 import com.github.melancholic.fintrace.core.domain.Sync
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.core.domain.Write
 import com.github.melancholic.fintrace.core.domain.bookingOf
 import com.github.melancholic.fintrace.core.ui.FeedPaging
+import com.github.melancholic.fintrace.core.ui.FeedSpending
 import com.github.melancholic.fintrace.core.ui.FirstPull
 import com.github.melancholic.fintrace.core.ui.firstPull
 import com.github.melancholic.fintrace.core.ui.planned
@@ -33,6 +37,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -58,6 +63,7 @@ sealed interface AccountState {
         val bookable: Set<AnchorId> = emptySet(),
         val opened: OpenBalance? = null,
         val failed: Boolean = false, // the last write did not happen
+        val spent: Map<LocalDate, List<Money>> = emptyMap(),
     ) : AccountState {
         // Nothing is recorded, booked or deleted otherwise.
         val writable: Boolean get() = editable && !account.archived
@@ -80,12 +86,14 @@ class AccountViewModel(
     private val id: AccountId,
     private val ledger: Ledger,
     private val outbox: Outbox,
+    statistics: Statistics,
     private val sync: Sync,
     clock: PhoneClock,
     private val saved: SavedStateHandle,
     private val writes: CoroutineScope, // outlives the page
 ) : ViewModel() {
     private val paging = FeedPaging()
+    private val spending = FeedSpending(ledger, statistics, sync, clock)
     private val opened = saved.getStateFlow<String?>(OPENED, null)
     private val failed = MutableStateFlow(false)
     private var writing = false
@@ -102,11 +110,15 @@ class AccountViewModel(
                 workspaceId = workspace.id
                 combine(
                     ledger.accounts(workspace.id),
-                    paging.pages { ledger.feed(id, it) },
+                    combine(
+                        paging.pages { ledger.feed(id, it) }.onEach { spending.show(it.items) },
+                        spending.days(workspace, StatisticsFilter(setOf(id))),
+                        ::Pair,
+                    ),
                     ledger.recordedBalances(id),
                     clock.today,
                     combine(opened, failed, outbox.refused(), ::Triple),
-                ) { accounts, page, recorded, today, (open, failed, refused) ->
+                ) { accounts, (page, spent), recorded, today, (open, failed, refused) ->
                     val account = accounts.find { it.id == id } ?: return@combine AccountState.Gone
                     val (planned, past) = page.items.partition { it.planned }
                     val bookings = if (workspace.writable) {
@@ -143,6 +155,7 @@ class AccountViewModel(
                         bookings.filterValues { it is Booking.Open }.keys,
                         sheet.takeIf { workspace.writable && !account.archived },
                         failed,
+                        spent,
                     )
                 }
             }

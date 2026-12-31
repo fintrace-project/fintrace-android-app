@@ -8,12 +8,16 @@ import com.github.melancholic.fintrace.core.domain.Booking
 import com.github.melancholic.fintrace.core.domain.CategoryId
 import com.github.melancholic.fintrace.core.domain.Kind
 import com.github.melancholic.fintrace.core.domain.Ledger
+import com.github.melancholic.fintrace.core.domain.Money
 import com.github.melancholic.fintrace.core.domain.OccurredAt
+import com.github.melancholic.fintrace.core.domain.Operation
 import com.github.melancholic.fintrace.core.domain.OperationContent
 import com.github.melancholic.fintrace.core.domain.OperationId
 import com.github.melancholic.fintrace.core.domain.Outbox
+import com.github.melancholic.fintrace.core.domain.Period
 import com.github.melancholic.fintrace.core.domain.Refusal
 import com.github.melancholic.fintrace.core.domain.RefusedWrite
+import com.github.melancholic.fintrace.core.domain.StatisticsFilter
 import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.core.domain.Write
 import com.github.melancholic.fintrace.core.domain.WriteId
@@ -27,6 +31,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -34,6 +39,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.YearMonth
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -57,7 +64,8 @@ class AccountViewModelTest {
         ledger.accounts(ledger.openWorkspace().first()!!.id).first().first { it.name == name }.id
 
     private fun TestScope.collected(world: FakeWorld, id: AccountId): AccountViewModel {
-        val model = AccountViewModel(id, world.ledger, world.outbox, world.sync, world.clock, SavedStateHandle(), this)
+        val model =
+            AccountViewModel(id, world.ledger, world.outbox, world.statistics, world.sync, world.clock, SavedStateHandle(), this)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
         return model
     }
@@ -206,7 +214,8 @@ class AccountViewModelTest {
                 all.map { if (it.id == cash) it.copy(archived = Write.RestoreAccount(cash) !in sent) else it }
             }
         }
-        val model = AccountViewModel(cash, archived, world.outbox, world.sync, world.clock, SavedStateHandle(), this)
+        val model =
+            AccountViewModel(cash, archived, world.outbox, world.statistics, world.sync, world.clock, SavedStateHandle(), this)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
         model.open(world.balancesOf(cash).first().id)
         assertFalse(model.loaded().writable)
@@ -222,6 +231,30 @@ class AccountViewModelTest {
     }
 
     @Test
+    fun `a day's heading has what was spent from this account alone`() = runTest {
+        val world = FakeWorld(Scenario.ORDINARY)
+        val cash = world.account("Cash")
+        val workspace = world.ledger.openWorkspace().first()!!.id
+        val january = Period.Month(YearMonth(2027, 1))
+        val day = LocalDate(2027, 1, 13)
+        val of = world.statistics.days(workspace, january, StatisticsFilter(setOf(cash))).first()!!.value
+        val spent = of.days.first { it.day == day }.spent!!
+        val at = OccurredAt.parse("2027-01-13T09:00:00+02:00")
+        // In an entry-free month nothing would be asked for.
+        val ledger = object : Ledger by world.ledger {
+            override fun feed(account: AccountId, limit: Int) = world.ledger.feed(account, limit).map { page ->
+                page.copy(items = page.items.map { if (it is Operation) it.copy(at = at, planned = false) else it })
+            }
+        }
+
+        val model = AccountViewModel(cash, ledger, world.outbox, world.statistics, world.sync, world.clock, SavedStateHandle(), this)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
+
+        assertTrue(spent > Amount(0))
+        assertEquals(listOf(Money(spent, of.currency)), model.loaded().spent[day])
+    }
+
+    @Test
     fun `a write that fails shows the failure`() = runTest {
         val world = FakeWorld(Scenario.ORDINARY)
         val cash = world.account("Cash")
@@ -229,7 +262,8 @@ class AccountViewModelTest {
         val failing = object : Outbox by world.outbox {
             override suspend fun submit(workspace: WorkspaceId, write: Write) = error("no room")
         }
-        val model = AccountViewModel(cash, world.ledger, failing, world.sync, world.clock, SavedStateHandle(), this)
+        val model =
+            AccountViewModel(cash, world.ledger, failing, world.statistics, world.sync, world.clock, SavedStateHandle(), this)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
 
         model.delete(newest.id)
@@ -257,7 +291,8 @@ class AccountViewModelTest {
         val outbox = object : Outbox by world.outbox {
             override fun refused() = flowOf(listOf(refused))
         }
-        val model = AccountViewModel(cash, world.ledger, outbox, world.sync, world.clock, SavedStateHandle(), this)
+        val model =
+            AccountViewModel(cash, world.ledger, outbox, world.statistics, world.sync, world.clock, SavedStateHandle(), this)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
 
         model.open(newest.id)
@@ -275,7 +310,8 @@ class AccountViewModelTest {
         val outbox = object : Outbox by world.outbox {
             override suspend fun submit(workspace: WorkspaceId, write: Write) = Unit
         }
-        val model = AccountViewModel(cash, world.ledger, outbox, world.sync, world.clock, SavedStateHandle(), this)
+        val model =
+            AccountViewModel(cash, world.ledger, outbox, world.statistics, world.sync, world.clock, SavedStateHandle(), this)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
         model.open(newest.id)
 

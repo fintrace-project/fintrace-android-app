@@ -1,11 +1,18 @@
 package com.github.melancholic.fintrace.feature.feed
 
 import com.github.melancholic.fintrace.core.domain.Amount
+import com.github.melancholic.fintrace.core.domain.Chart
 import com.github.melancholic.fintrace.core.domain.Kind
+import com.github.melancholic.fintrace.core.domain.Money
 import com.github.melancholic.fintrace.core.domain.OccurredAt
 import com.github.melancholic.fintrace.core.domain.Operation
 import com.github.melancholic.fintrace.core.domain.OperationContent
 import com.github.melancholic.fintrace.core.domain.OperationId
+import com.github.melancholic.fintrace.core.domain.Period
+import com.github.melancholic.fintrace.core.domain.Statistics
+import com.github.melancholic.fintrace.core.domain.StatisticsFilter
+import com.github.melancholic.fintrace.core.domain.Stopped
+import com.github.melancholic.fintrace.core.domain.WorkspaceId
 import com.github.melancholic.fintrace.core.domain.Write
 import com.github.melancholic.fintrace.core.domain.newId
 import com.github.melancholic.fintrace.core.fakes.FakeWorld
@@ -24,12 +31,14 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.yearMonth
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -40,8 +49,8 @@ class FeedViewModelTest {
     @AfterTest
     fun resetMain() = Dispatchers.resetMain()
 
-    private fun TestScope.collected(world: FakeWorld): FeedViewModel {
-        val model = FeedViewModel(world.ledger, world.sync, world.clock)
+    private fun TestScope.collected(world: FakeWorld, statistics: Statistics = world.statistics): FeedViewModel {
+        val model = FeedViewModel(world.ledger, statistics, world.sync, world.clock)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.state.collect {} }
         return model
     }
@@ -101,6 +110,41 @@ class FeedViewModelTest {
 
         assertEquals(FEED_PAGE * 2 + 1, state.planned.size)
         assertTrue(state.past.isNotEmpty())
+    }
+
+    @Test
+    fun `a day's heading has what Core says was spent, until an expense is added to it`() = runTest {
+        val world = FakeWorld(Scenario.ORDINARY)
+        val model = collected(world)
+        val (first, today) = LocalDate(2027, 2, 1) to LocalDate(2027, 2, 3)
+        assertEquals(listOf(Money(Amount(200_000), "EUR")), model.loaded().spent[first])
+        assertEquals(listOf(Money(Amount(600_000), "EUR")), model.loaded().spent[today])
+
+        world.spend(world.clock.now())
+
+        assertNull(model.loaded().spent[today])
+        assertEquals(listOf(Money(Amount(200_000), "EUR")), model.loaded().spent[first])
+    }
+
+    @Test
+    fun `Core is asked for the days of the months shown`() = runTest {
+        val world = FakeWorld(Scenario.ORDINARY)
+        val asked = mutableListOf<Set<Chart>>()
+        val statistics = object : Statistics by world.statistics {
+            override suspend fun refresh(
+                workspace: WorkspaceId,
+                filter: StatisticsFilter,
+                charts: Set<Chart>
+            ): Stopped? {
+                asked += charts
+                return null
+            }
+        }
+
+        val months = collected(world, statistics).loaded().past.map { Period.Month(it.at.day.yearMonth) }.toSet()
+
+        assertTrue(months.size > 1)
+        assertEquals(months.map(Chart::Days).toSet(), asked.last())
     }
 
     @Test

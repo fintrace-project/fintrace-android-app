@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -38,6 +39,7 @@ import com.github.melancholic.fintrace.core.domain.CategoryId
 import com.github.melancholic.fintrace.core.domain.CategoryRef
 import com.github.melancholic.fintrace.core.domain.FeedItem
 import com.github.melancholic.fintrace.core.domain.Kind
+import com.github.melancholic.fintrace.core.domain.Money
 import com.github.melancholic.fintrace.core.domain.OccurredAt
 import com.github.melancholic.fintrace.core.domain.Operation
 import com.github.melancholic.fintrace.core.domain.OperationId
@@ -205,6 +207,15 @@ class ScreensTest {
         onNodeWithText("1 planned").performClick()
 
         onNodeWithText("Food").assertExists()
+    }
+
+    @Test
+    fun `a day's heading has what was spent, and says so`() = page { show ->
+        val day = entry("2027-02-02T12:00:00+02:00").copy(planned = false)
+        val spent = mapOf(LocalDate(2027, 2, 2) to listOf(Money(Amount(420_000), "EUR")))
+        show { AccountPage(emptyList(), listOf(day), spent) }
+
+        onNodeWithContentDescription("Spent €42.00").assertTextEquals("−€42.00")
     }
 
     @Test
@@ -553,9 +564,13 @@ class ScreensTest {
     }
 
     @Composable
-    private fun AccountPage(planned: List<FeedItem>, past: List<FeedItem>) {
+    private fun AccountPage(
+        planned: List<FeedItem>,
+        past: List<FeedItem>,
+        spent: Map<LocalDate, List<Money>> = emptyMap()
+    ) {
         val account = Account(REF.id, "Card", "EUR", null, false, Balance(Amount(0), false, 0), null, false)
-        val state = AccountState.Loaded(account, true, LocalDate(2027, 2, 3), planned, past, false)
+        val state = AccountState.Loaded(account, true, LocalDate(2027, 2, 3), planned, past, false, spent = spent)
         FintraceTheme {
             AccountContent(state, AccountActions({}, {}, {}, {}, {}), AccountPageActions({}, {}, {}, {}, {}, {}))
         }

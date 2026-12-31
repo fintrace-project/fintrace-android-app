@@ -21,6 +21,6 @@ val accountsModule: Module = module {
     // would hand a second tap to what is under it.
     single { AccountsScope(CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
     viewModel { params ->
-        AccountViewModel(AccountId(params.get()), get(), get(), get(), get(), get(), get<AccountsScope>().scope)
+        AccountViewModel(AccountId(params.get()), get(), get(), get(), get(), get(), get(), get<AccountsScope>().scope)
     }
 }
