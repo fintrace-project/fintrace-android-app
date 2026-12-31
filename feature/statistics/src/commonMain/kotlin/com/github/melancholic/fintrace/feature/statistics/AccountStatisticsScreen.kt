@@ -37,7 +37,6 @@ import com.github.melancholic.fintrace.core.ui.formatDate
 import com.github.melancholic.fintrace.core.ui.formatRatio
 import com.github.melancholic.fintrace.feature.statistics.resources.Res
 import com.github.melancholic.fintrace.feature.statistics.resources.account_statistics_by_currency
-import com.github.melancholic.fintrace.feature.statistics.resources.account_statistics_change_all_time
 import com.github.melancholic.fintrace.feature.statistics.resources.account_statistics_change_since
 import com.github.melancholic.fintrace.feature.statistics.resources.account_statistics_on
 import com.github.melancholic.fintrace.feature.statistics.resources.account_statistics_rates
@@ -118,14 +117,10 @@ private fun BalancesCard(state: AccountStatisticsState) {
         ?: return Absent(stringResource(Res.string.account_statistics_title), 200.dp, state.stopped != null)
     val today = state.pick.today
     StatisticsCard(stringResource(Res.string.account_statistics_on, formatDate(card.asOf, today))) {
-        if (card.rows.any { it.change != null }) {
-            val period = state.pick.period
+        val period = state.pick.period
+        if (period is Period.Dated && card.rows.any { it.change != null }) {
             Text(
-                if (period is Period.Dated) {
-                    stringResource(Res.string.account_statistics_change_since, formatDate(period.before, today))
-                } else {
-                    stringResource(Res.string.account_statistics_change_all_time)
-                },
+                stringResource(Res.string.account_statistics_change_since, formatDate(period.before, today)),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )

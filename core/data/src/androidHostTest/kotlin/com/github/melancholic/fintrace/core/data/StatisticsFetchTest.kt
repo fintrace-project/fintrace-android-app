@@ -145,7 +145,15 @@ class StatisticsFetchTest {
                 "&targetCurrency=EUR&$zone&$to",
             parameters(Chart.Categories(JANUARY, Kind.EXPENSE)),
         )
-        assertEquals("${STATISTICS}balances/accounts?asOf=2027-01-31&includeArchived=true&$zone", parameters(Chart.Accounts(JANUARY)))
+        assertEquals(
+            "${STATISTICS}balances/accounts?asOf=2027-01-31&includeArchived=true&since=2027-01-01&$zone",
+            parameters(Chart.Accounts(JANUARY)),
+        )
+        // Since nothing an account's change would only repeat its balance.
+        assertEquals(
+            "${STATISTICS}balances/accounts?asOf=2027-02-03&includeArchived=true&$zone",
+            parameters(Chart.Accounts(Period.AllTime)),
+        )
         assertEquals(
             "${STATISTICS}weekdays?accountIds=card&$days&includeArchived=true&targetCurrency=EUR&$zone&$to",
             parameters(Chart.Weekdays(JANUARY)),

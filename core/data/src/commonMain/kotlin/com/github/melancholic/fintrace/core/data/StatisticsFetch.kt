@@ -268,7 +268,7 @@ internal class StatisticsFetch(
                 targetCurrency = currency,
             ).response
 
-            Endpoint.ACCOUNTS -> statistics.getBalancesByAccounts(workspace, zone, to).response
+            Endpoint.ACCOUNTS -> statistics.getBalancesByAccounts(workspace, zone, asOf = to, since = from).response
 
             Endpoint.WEEKDAYS -> statistics.getWeekdays(
                 workspace,
