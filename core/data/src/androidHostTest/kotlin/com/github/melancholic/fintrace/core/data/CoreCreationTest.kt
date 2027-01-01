@@ -29,6 +29,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.io.IOException
@@ -196,7 +197,7 @@ class CoreCreationTest {
     private val session = TestSession()
     private val tokens = TestTokens()
     private val sync = CountingSync()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var accessTokens: AccessTokens = tokens
     private val creation by lazy {
         CoreCreation(session, accessTokens, TestConnection(), core.engine, sync, { "Europe/Helsinki" }, scope)
@@ -221,6 +222,11 @@ class CoreCreationTest {
     private fun awaitSyncs(count: Int) {
         runBlocking { withTimeout(10_000) { sync.requested.first { it >= count } } }
         assertEquals(count, sync.requested.value)
+    }
+
+    // Every run over, cancelled or not. The scope's first child follows the session and never ends.
+    private fun awaitRuns() = runBlocking {
+        withTimeout(10_000) { scope.coroutineContext.job.children.drop(1).forEach { it.join() } }
     }
 
     private fun assertWhole() {
@@ -385,7 +391,7 @@ class CoreCreationTest {
         session.state.value = SessionState.SignedOut
         session.state.value = signedIn("u2")
         release.complete(Unit)
-        runBlocking { kotlinx.coroutines.delay(200) }
+        awaitRuns()
 
         assertEquals(CreationState.Idle, creation.state.value)
         assertEquals(emptySet(), core.accounts.keys)
@@ -394,21 +400,35 @@ class CoreCreationTest {
         assertEquals(0, sync.requested.value)
     }
 
+    private fun anotherUserAtToken(number: Int) = object : AccessTokens by tokens {
+        var asked = 0
+
+        override suspend fun current(): String {
+            if (++asked == number) session.state.value = signedIn("u2")
+            return "token"
+        }
+    }
+
     @Test
     fun `a token of another user is not used for this draft`() {
-        accessTokens = object : AccessTokens by tokens {
-            var asked = 0
-
-            override suspend fun current(): String {
-                if (++asked == 2) session.state.value = signedIn("u2")
-                return "token"
-            }
-        }
+        accessTokens = anotherUserAtToken(2)
 
         creation.create(DRAFT)
-        runBlocking { kotlinx.coroutines.delay(300) }
+        awaitRuns()
 
         assertEquals(emptyList(), core.posts)
+        assertEquals(CreationState.Idle, creation.state.value)
+    }
+
+    @Test
+    fun `another user signed in as a run starts ends it`() {
+        accessTokens = anotherUserAtToken(1)
+        scope = CoroutineScope(SupervisorJob() + InPlace)
+
+        creation.create(DRAFT)
+        awaitRuns()
+
+        assertEquals(emptyList(), core.requests)
         assertEquals(CreationState.Idle, creation.state.value)
     }
 

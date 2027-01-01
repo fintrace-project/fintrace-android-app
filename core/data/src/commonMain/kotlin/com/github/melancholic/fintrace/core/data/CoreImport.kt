@@ -102,11 +102,14 @@ internal class CoreImport(
         val previous = running?.apply { cancel() }
         current.value = ImportState.Running((target as? ImportTarget.Existing)?.workspace)
         owner.value = user
-        running = scope.launch(start = CoroutineStart.LAZY) {
+        val run = scope.launch(start = CoroutineStart.LAZY) {
             // Its last write must not land on this run's mark.
             previous?.join()
             Run(user, target, file).run()
-        }.also { it.start() }
+        }
+        // Known before it starts, so that a change of user finds it to cancel.
+        running = run
+        run.start()
     }
 
     override fun dismiss() {

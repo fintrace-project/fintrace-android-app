@@ -193,10 +193,11 @@ class CoreImportTest {
         override fun now() = this@CoreImportTest.now
     }
     private var accessTokens: AccessTokens = tokens
+    private var runs = scope
     private val import by lazy {
         CoreImport(
             session, accessTokens, TestConnection(), core.engine, sync, NewWorkspaces(), store,
-            { "Europe/Helsinki" }, scope, 5.milliseconds, time,
+            { "Europe/Helsinki" }, runs, 5.milliseconds, time,
         )
     }
 
@@ -811,23 +812,37 @@ class CoreImportTest {
         assertEquals(0, sync.requested.value)
     }
 
+    private fun anotherUserAtToken(number: Int) = object : AccessTokens by tokens {
+        var asked = 0
+
+        override suspend fun current(): String {
+            if (++asked == number) session.state.value = signedIn("u2")
+            return "token"
+        }
+    }
+
     @Test
     fun `a token of another user never carries the file`() {
         existing()
-        accessTokens = object : AccessTokens by tokens {
-            var asked = 0
-
-            override suspend fun current(): String {
-                if (++asked == 2) session.state.value = signedIn("u2")
-                return "token"
-            }
-        }
+        accessTokens = anotherUserAtToken(2)
 
         import.start(EXISTING, Picked())
         finish()
 
         assertEquals(0, core.uploads.size)
         assertEquals(ImportState.Idle, import.state.value)
+    }
+
+    @Test
+    fun `another user signed in as an import starts ends it`() {
+        accessTokens = anotherUserAtToken(1)
+        runs = CoroutineScope(scope.coroutineContext + InPlace)
+
+        import.start(NEW, Picked())
+        finish()
+
+        assertEquals(ImportState.Idle, import.state.value)
+        assertEquals(0, sync.requested.value)
     }
 
     @Test

@@ -112,7 +112,10 @@ internal class CoreCreation(
 
     private fun start(sending: Sending) {
         kept.value = sending
-        running = scope.launch(start = CoroutineStart.LAZY) { run(sending) }.also { it.start() }
+        // Known before it starts, so that a change of user finds it to cancel.
+        val run = scope.launch(start = CoroutineStart.LAZY) { run(sending) }
+        running = run
+        run.start()
     }
 
     private suspend fun run(sending: Sending) {

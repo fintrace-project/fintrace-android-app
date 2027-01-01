@@ -6,9 +6,12 @@ import com.github.melancholic.fintrace.core.domain.Session
 import com.github.melancholic.fintrace.core.domain.SessionState
 import com.github.melancholic.fintrace.core.domain.SignInResult
 import com.github.melancholic.fintrace.core.domain.User
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.nio.file.Files
+import kotlin.coroutines.CoroutineContext
 
 internal const val USER = "u1"
 
@@ -38,6 +41,11 @@ internal class TestFiles : DatabaseFiles {
 }
 
 internal fun signedIn(userId: String = USER, expired: Boolean = false) = SessionState.SignedIn(User(userId, "someone", null, null), expired)
+
+// Runs on the caller's thread, before launch returns. Not Unconfined, which would put off what follows the session.
+internal object InPlace : CoroutineDispatcher() {
+    override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+}
 
 internal class TestSession(
     initial: SessionState = signedIn()
